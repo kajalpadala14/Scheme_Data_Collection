@@ -74,8 +74,28 @@ function getOrInitSpreadsheet_() {
   }
   if (!ss.getSheetByName('users')) {
     initSchemaAndSeed_(ss);
+  } else {
+    migrateUsersToUserId_(ss);
   }
   return ss;
+}
+
+function migrateUsersToUserId_(ss) {
+  const userSheet = ss.getSheetByName('users');
+  if (!userSheet) return;
+  const lastCol = userSheet.getLastColumn();
+  if (lastCol < 3) return;
+  const headers = userSheet.getRange(1, 1, 1, lastCol).getValues()[0];
+  if (headers[2] === 'email') {
+    userSheet.clearContents();
+    userSheet.appendRow(['id', 'name', 'user_id', 'password_hash', 'role_id', 'block_id', 'gram_panchayat_id', 'is_active', 'created_at', 'last_login_at']);
+    const now = new Date().toISOString();
+    userSheet.appendRow(['USR-001', 'District Administrator', 'admin', sha256_('Admin@123'), 'district_admin', '', '', true, now, '']);
+    userSheet.appendRow(['USR-002', 'Block Officer – Dantewada', 'block_dantewada', sha256_('Dantewada@123'), 'block_user', 'BLK-DTW', '', true, now, '']);
+    userSheet.appendRow(['USR-003', 'Block Officer – Geedam', 'block_geedam', sha256_('Geedam@123'), 'block_user', 'BLK-GDM', '', true, now, '']);
+    userSheet.appendRow(['USR-004', 'Block Officer – Katekalyan', 'block_katekalyan', sha256_('Katekalyan@123'), 'block_user', 'BLK-KTK', '', true, now, '']);
+    userSheet.appendRow(['USR-005', 'Block Officer – Kuakonda', 'block_kuakonda', sha256_('Kuakonda@123'), 'block_user', 'BLK-KKD', '', true, now, '']);
+  }
 }
 
 function ensureSheet_(ss, name, headers) {
