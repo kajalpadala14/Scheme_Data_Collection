@@ -160,18 +160,52 @@ export function BlockMonitoringPage() {
                   <th>Total Works</th>
                   <th>Ongoing</th>
                   <th>Completed</th>
+                  <th>Photos</th>
                 </tr>
               </thead>
               <tbody>
                 {blockGPs.map((gp) => {
                   const gw = works.filter((w) => w.gram_panchayat_id === gp.id);
                   const gpLabel = gp.name_en === gp.name_hi ? gp.name_hi : `${gp.name_en} (${gp.name_hi})`;
+                  const gpPhotos = gw.flatMap((w) =>
+                    (w.attachments || [])
+                      .filter((a) => a.file_type?.startsWith('image/'))
+                      .map((a) => ({ ...a, workTitle: w.work_title }))
+                  );
                   return (
                     <tr key={gp.id}>
                       <th>{gpLabel}</th>
                       <td data-label="Total Works">{gw.length}</td>
                       <td data-label="Ongoing">{gw.filter((w) => w.status === 'Ongoing').length}</td>
                       <td data-label="Completed">{gw.filter((w) => w.status === 'Completed').length}</td>
+                      <td data-label="Photos">
+                        {gpPhotos.length === 0 ? (
+                          <span className="text-xs text-slate-400">No photos</span>
+                        ) : (
+                          <div className="flex items-center gap-1.5">
+                            {gpPhotos.slice(0, 3).map((p) => (
+                              <a
+                                key={p.id}
+                                href={p.url}
+                                target="_blank"
+                                rel="noreferrer"
+                                title={`${p.workTitle} – ${p.file_name} (${(p.uploaded_at || '').slice(0, 10)})`}
+                              >
+                                <img
+                                  src={p.url}
+                                  alt={p.file_name}
+                                  className="w-10 h-10 object-cover rounded border border-slate-200 hover:border-blue-500"
+                                />
+                              </a>
+                            ))}
+                            {gpPhotos.length > 3 && (
+                              <span className="text-xs font-semibold text-slate-600">
+                                +{gpPhotos.length - 3}
+                              </span>
+                            )}
+                          </div>
+                        )}
+                      </td>
                     </tr>
                   );
                 })}
