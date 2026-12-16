@@ -1,4 +1,5 @@
 import { lazy, Suspense, useState } from 'react';
+import { Building2, ShieldCheck } from 'lucide-react';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { isEnvConfigured } from './services/api';
 import { LoginPage } from './components/LoginPage';
@@ -60,8 +61,54 @@ function PortalShell() {
 
   if (loading) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-slate-100 text-slate-600 font-medium">
-        Loading Zila Panchayat Dantewada Portal...
+      <div className="min-h-screen portal-ambient-bg flex flex-col items-center justify-center p-4 sm:p-6">
+        <div
+          role="status"
+          aria-live="polite"
+          className="w-full max-w-md bg-white rounded-2xl shadow-xl shadow-slate-900/10 border border-slate-200/90 overflow-hidden"
+        >
+          <div className="bg-gradient-to-r from-slate-900 via-blue-950 to-slate-900 px-6 py-5 border-b-4 border-amber-500 text-white">
+            <div className="flex items-center gap-3.5">
+              <div className="w-12 h-12 rounded-xl bg-amber-500/20 border border-amber-400/40 flex items-center justify-center shrink-0">
+                <Building2 className="w-6 h-6 text-amber-400" aria-hidden="true" />
+              </div>
+              <div className="min-w-0">
+                <p className="text-[11px] font-semibold uppercase tracking-widest text-amber-300">
+                  Government of Chhattisgarh
+                </p>
+                <h1 className="text-lg font-bold leading-snug truncate">
+                  Zila Panchayat Dantewada
+                </h1>
+                <p className="text-xs text-slate-300 truncate">
+                  Data Collection &amp; Monitoring Portal
+                </p>
+              </div>
+            </div>
+          </div>
+
+          <div className="px-6 py-8 flex flex-col items-center text-center space-y-5">
+            <div className="p-3 rounded-full bg-blue-50/80 border border-blue-100">
+              <progress
+                aria-label="Loading Zila Panchayat Dantewada Portal"
+                className="loading-spinner"
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <p className="text-base font-semibold text-slate-900">
+                Loading Zila Panchayat Dantewada Portal...
+              </p>
+              <p className="text-xs text-slate-500">
+                Initializing secure session &amp; syncing district data
+              </p>
+            </div>
+          </div>
+
+          <div className="px-6 py-3 bg-slate-50 border-t border-slate-100 flex items-center justify-center gap-2 text-xs text-slate-500 font-medium">
+            <ShieldCheck className="w-4 h-4 text-emerald-600" aria-hidden="true" />
+            <span>Role-Based Secure Portal</span>
+          </div>
+        </div>
       </div>
     );
   }
@@ -109,8 +156,13 @@ function PortalShell() {
     <PortalLayout route={route} onNavigate={setRoute}>
       <Suspense
         fallback={
-          <div className="p-8 bg-white rounded-xl border border-slate-200 text-center text-slate-600">
-            Loading module...
+          <div
+            role="status"
+            aria-live="polite"
+            className="p-10 bg-white rounded-2xl border border-slate-200 shadow-sm flex flex-col items-center justify-center gap-3 text-slate-600"
+          >
+            <progress aria-label="Loading module" className="loading-spinner" />
+            <span className="text-sm font-medium">Loading module...</span>
           </div>
         }
       >

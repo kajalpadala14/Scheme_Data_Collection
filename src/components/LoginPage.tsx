@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Building2, Eye, EyeOff, Globe, Lock, ShieldCheck, User } from 'lucide-react';
+import { Building2, Globe, Lock, ShieldCheck, User } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 
 const QUICK_ACCOUNTS = [
@@ -14,7 +14,6 @@ export function LoginPage() {
   const { login, lang, setLang, t } = useAuth();
   const [userId, setUserId] = useState('');
   const [password, setPassword] = useState('');
-  const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
@@ -32,7 +31,7 @@ export function LoginPage() {
   };
 
   return (
-    <div className="min-h-screen flex flex-col bg-slate-100">
+    <div className="min-h-screen flex flex-col portal-ambient-bg">
       <header className="bg-slate-900 text-white border-b-4 border-amber-500 px-4 py-3">
         <div className="max-w-6xl mx-auto flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
@@ -58,7 +57,7 @@ export function LoginPage() {
       </header>
 
       <main className="flex-1 flex items-center justify-center p-4 sm:p-8">
-        <div className="w-full max-w-md bg-white rounded-2xl shadow-lg border border-slate-200 overflow-hidden">
+        <div className="w-full max-w-md bg-white rounded-2xl shadow-xl shadow-slate-900/10 border border-slate-200/90 overflow-hidden">
           <div className="bg-gradient-to-r from-blue-900 to-slate-900 px-6 py-5 text-white">
             <div className="flex items-center gap-2 text-amber-300 text-xs font-semibold uppercase tracking-wider mb-1">
               <ShieldCheck className="w-4 h-4" aria-hidden="true" />
@@ -107,23 +106,14 @@ export function LoginPage() {
                 <input
                   id="login-password"
                   name="password"
-                  type={showPassword ? 'text' : 'password'}
+                  type="password"
                   required
                   autoComplete="current-password"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="••••••••"
-                  className="portal-input !pl-10 !pr-11"
+                  className="portal-input !pl-10"
                 />
-                <button
-                  type="button"
-                  onClick={() => setShowPassword((v) => !v)}
-                  aria-pressed={showPassword}
-                  aria-label={showPassword ? 'Hide password' : 'Show password'}
-                  className="absolute right-2 top-1/2 -translate-y-1/2 p-1.5 text-slate-500 hover:text-slate-800 rounded cursor-pointer"
-                >
-                  {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                </button>
               </div>
             </div>
 
