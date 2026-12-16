@@ -143,7 +143,7 @@ export function ReportsPage() {
           </p>
         </div>
 
-        <div className="flex flex-wrap gap-2">
+        <div className="grid grid-cols-2 sm:flex sm:flex-wrap gap-2.5 w-full sm:w-auto">
           <button
             type="button"
             disabled={reportView === 'detailed' ? works.length === 0 : consolidatedRows.length === 0}
@@ -154,10 +154,10 @@ export function ReportsPage() {
                 exportWorksToExcel(works, schemes, blocks, gramPanchayats);
               }
             }}
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-emerald-700 hover:bg-emerald-800 disabled:opacity-50 text-white text-xs font-semibold cursor-pointer"
+            className="inline-flex items-center justify-center gap-1.5 px-3 sm:px-4 py-2.5 min-h-[44px] rounded-lg bg-emerald-700 hover:bg-emerald-800 disabled:opacity-50 text-white text-xs sm:text-sm font-semibold cursor-pointer"
           >
-            <FileSpreadsheet className="w-4 h-4" />
-            Export Excel (.xlsx)
+            <FileSpreadsheet className="w-4 h-4 shrink-0" />
+            <span>Export Excel</span>
           </button>
           <button
             type="button"
@@ -169,23 +169,23 @@ export function ReportsPage() {
                 exportWorksToPdf(works, schemes, blocks, gramPanchayats);
               }
             }}
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-slate-800 hover:bg-slate-900 disabled:opacity-50 text-white text-xs font-semibold cursor-pointer"
+            className="inline-flex items-center justify-center gap-1.5 px-3 sm:px-4 py-2.5 min-h-[44px] rounded-lg bg-slate-800 hover:bg-slate-900 disabled:opacity-50 text-white text-xs sm:text-sm font-semibold cursor-pointer"
           >
-            <FileText className="w-4 h-4" />
-            Export PDF
+            <FileText className="w-4 h-4 shrink-0" />
+            <span>Export PDF</span>
           </button>
         </div>
       </div>
 
       {/* Report Format Tabs */}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap gap-2" role="tablist" aria-label="Report Format">
+        <div className="grid grid-cols-1 sm:flex sm:flex-wrap gap-2 w-full sm:w-auto" role="tablist" aria-label="Report Format">
           <button
             type="button"
             role="tab"
             aria-selected={reportView === 'consolidated'}
             onClick={() => setReportView('consolidated')}
-            className={`px-4 py-2 rounded-lg text-sm font-semibold border transition-colors cursor-pointer ${
+            className={`px-3.5 py-2.5 min-h-[44px] rounded-lg text-xs sm:text-sm font-semibold border transition-colors cursor-pointer text-left sm:text-center ${
               reportView === 'consolidated'
                 ? 'bg-blue-700 text-white border-blue-700 shadow-xs'
                 : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-50'
@@ -198,7 +198,7 @@ export function ReportsPage() {
             role="tab"
             aria-selected={reportView === 'detailed'}
             onClick={() => setReportView('detailed')}
-            className={`px-4 py-2 rounded-lg text-sm font-semibold border transition-colors cursor-pointer ${
+            className={`px-3.5 py-2.5 min-h-[44px] rounded-lg text-xs sm:text-sm font-semibold border transition-colors cursor-pointer text-left sm:text-center ${
               reportView === 'detailed'
                 ? 'bg-blue-700 text-white border-blue-700 shadow-xs'
                 : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-50'

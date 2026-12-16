@@ -146,9 +146,9 @@ export function DashboardPage({ schemeId, onNavigate }: DashboardPageProps) {
   });
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-4 sm:space-y-5">
       {/* Clean Header Banner */}
-      <div className="flex flex-wrap items-center justify-between gap-4 bg-white p-5 rounded-xl border border-slate-200 shadow-xs">
+      <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center justify-between gap-3 sm:gap-4 bg-white p-3.5 sm:p-5 rounded-xl border border-slate-200 shadow-xs">
         <div>
           <h2 className="text-xl font-bold text-slate-900">
             {activeScheme ? `${activeScheme.code}: ${activeScheme.name}` : lang === 'hi' ? 'जिला डैशबोर्ड' : 'District Dashboard'}
@@ -183,12 +183,12 @@ export function DashboardPage({ schemeId, onNavigate }: DashboardPageProps) {
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5">
+        <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-2.5 w-full sm:w-auto">
           <select
             aria-label="Filter dashboard by scheme"
             value={schemeId || ''}
             onChange={(e) => onNavigate({ page: 'dashboard', schemeId: e.target.value || undefined })}
-            className="portal-select !w-auto min-w-[200px] text-sm"
+            className="portal-select w-full sm:!w-auto sm:min-w-[200px] text-sm"
           >
             <option value="">All Schemes (सभी योजनाएं)</option>
             {schemes.map((s) => (
@@ -201,7 +201,7 @@ export function DashboardPage({ schemeId, onNavigate }: DashboardPageProps) {
           <button
             type="button"
             onClick={() => onNavigate({ page: 'data-entry', schemeId })}
-            className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-blue-700 hover:bg-blue-800 text-white text-sm font-semibold cursor-pointer"
+            className="w-full sm:w-auto min-h-[44px] inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg bg-blue-700 hover:bg-blue-800 text-white text-sm font-semibold cursor-pointer"
           >
             <ClipboardPlus className="w-4 h-4" />
             {lang === 'hi' ? 'नया कार्य दर्ज करें' : 'Register New Work'}
@@ -210,7 +210,7 @@ export function DashboardPage({ schemeId, onNavigate }: DashboardPageProps) {
       </div>
 
       {/* 5 Clean KPI Cards */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4">
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5 sm:gap-4">
         <button
           type="button"
           onClick={() => onNavigate({ page: 'schemes' })}

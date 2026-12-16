@@ -249,8 +249,8 @@ export function DataEntryPage({ initialSchemeId, onSaved }: DataEntryPageProps) 
         </div>
       )}
 
-      <form onSubmit={handleSubmit} noValidate className="space-y-6">
-        <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-xs">
+      <form onSubmit={handleSubmit} noValidate className="space-y-4 sm:space-y-6">
+        <div className="bg-white rounded-xl border border-slate-200 p-3.5 sm:p-5 shadow-xs">
           <h3 className="text-base font-bold text-slate-900 mb-1">
             {activeScheme?.code}: {activeScheme?.name}
           </h3>
@@ -599,12 +599,12 @@ export function DataEntryPage({ initialSchemeId, onSaved }: DataEntryPageProps) 
         )}
 
         {/* Photo Upload */}
-        <fieldset className="bg-white rounded-xl border border-slate-200 p-5 shadow-xs">
+        <fieldset className="bg-white rounded-xl border border-slate-200 p-3.5 sm:p-5 shadow-xs">
           <legend className="text-xs font-bold uppercase tracking-wider text-slate-600 px-2">
             13. फोटोग्राफ (जियोटैग) एवं दस्तावेज़
           </legend>
           <div className="mt-3 space-y-3">
-            <label className="flex flex-col items-center justify-center border-2 border-dashed border-slate-300 rounded-xl p-5 bg-slate-50 hover:bg-blue-50/40 cursor-pointer">
+            <label className="flex flex-col items-center justify-center border-2 border-dashed border-slate-300 rounded-xl p-4 sm:p-5 bg-slate-50 hover:bg-blue-50/40 cursor-pointer text-center">
               <Upload className="w-6 h-6 text-blue-700 mb-1.5" />
               <span className="text-sm font-semibold text-slate-700">
                 {lang === 'hi'
@@ -670,11 +670,11 @@ export function DataEntryPage({ initialSchemeId, onSaved }: DataEntryPageProps) 
           </div>
         )}
 
-        <div className="flex justify-end">
+        <div className="flex justify-end pt-1">
           <button
             type="submit"
             disabled={saving}
-            className="inline-flex items-center gap-2 px-6 py-2.5 rounded-lg bg-blue-700 hover:bg-blue-800 text-white font-semibold text-sm shadow-sm cursor-pointer disabled:opacity-60"
+            className="w-full sm:w-auto min-h-[48px] inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl sm:rounded-lg bg-blue-700 hover:bg-blue-800 text-white font-semibold text-sm shadow-sm cursor-pointer disabled:opacity-60"
           >
             <Save className="w-4 h-4" />
             {saving ? 'Registering Work...' : 'Register & Save Work'}
