@@ -21,6 +21,7 @@ export interface User {
   id: string;
   name: string;
   user_id: string;
+  visible_password?: string | null;
   role_id: RoleId;
   block_id: string | null;
   gram_panchayat_id: string | null;

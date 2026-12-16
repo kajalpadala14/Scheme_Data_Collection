@@ -72,6 +72,12 @@ function logActivity(db, user, action, entityType, entityId, details) {
 
 function sanitizeUser(u) {
   if (!u) return null;
+  const { password_hash: _pw, visible_password: _vp, ...rest } = u;
+  return rest;
+}
+
+function sanitizeUserForAdmin(u) {
+  if (!u) return null;
   const { password_hash: _pw, ...rest } = u;
   return rest;
 }
@@ -541,7 +547,7 @@ app.post('/api/rpc', (req, res) => {
       if (user.role_id !== 'district_admin') {
         return res.status(403).json({ ok: false, error: 'Only District Administrator can manage users' });
       }
-      return res.json({ ok: true, data: db.users.map(sanitizeUser) });
+      return res.json({ ok: true, data: db.users.map(sanitizeUserForAdmin) });
     }
 
     if (action === 'saveUser') {
@@ -565,10 +571,13 @@ app.post('/api/rpc', (req, res) => {
         u.block_id = block_id || null;
         u.gram_panchayat_id = gram_panchayat_id || null;
         if (typeof is_active === 'boolean') u.is_active = is_active;
-        if (password) u.password_hash = hashPassword(password);
+        if (password) {
+          u.password_hash = hashPassword(password);
+          u.visible_password = String(password);
+        }
         logActivity(db, user, 'UPDATE_USER', 'user', u.id, `Updated user ${u.user_id}`);
         saveDb(db);
-        return res.json({ ok: true, data: sanitizeUser(u) });
+        return res.json({ ok: true, data: sanitizeUserForAdmin(u) });
       }
       const trimmedUserId = String(user_id || '').trim();
       if (!name || !trimmedUserId || !password || !role_id) {
@@ -582,6 +591,7 @@ app.post('/api/rpc', (req, res) => {
         name,
         user_id: trimmedUserId,
         password_hash: hashPassword(password),
+        visible_password: String(password),
         role_id,
         block_id: block_id || null,
         gram_panchayat_id: gram_panchayat_id || null,
@@ -592,7 +602,7 @@ app.post('/api/rpc', (req, res) => {
       db.users.push(newUser);
       logActivity(db, user, 'CREATE_USER', 'user', newUser.id, `Created user ${newUser.user_id}`);
       saveDb(db);
-      return res.json({ ok: true, data: sanitizeUser(newUser) });
+      return res.json({ ok: true, data: sanitizeUserForAdmin(newUser) });
     }
 
     if (action === 'saveBlock') {

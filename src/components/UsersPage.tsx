@@ -122,6 +122,7 @@ export function UsersPage() {
                 <th>ID</th>
                 <th>Name</th>
                 <th>User ID</th>
+                <th>Password</th>
                 <th>Role</th>
                 <th>Block / GP</th>
                 <th>Status</th>
@@ -138,6 +139,15 @@ export function UsersPage() {
                     <th>{u.id}</th>
                     <td data-label="Name">{u.name}</td>
                     <td data-label="User ID">{u.user_id}</td>
+                    <td data-label="Password">
+                      {u.visible_password ? (
+                        <code className="px-2 py-0.5 rounded bg-slate-100 border border-slate-200 font-mono text-xs text-slate-800">
+                          {u.visible_password}
+                        </code>
+                      ) : (
+                        <span className="text-xs text-slate-400">—</span>
+                      )}
+                    </td>
                     <td data-label="Role">{lang === 'hi' ? r?.label_hi : r?.label_en}</td>
                     <td data-label="Block / GP">
                       {u.role_id === 'district_admin'

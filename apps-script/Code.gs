@@ -113,7 +113,7 @@ function ensureSheet_(ss, name, headers) {
 
 function initSchemaAndSeed_(ss) {
   const schemas = {
-    users: ['id', 'name', 'user_id', 'password_hash', 'role_id', 'block_id', 'gram_panchayat_id', 'is_active', 'created_at', 'last_login_at'],
+    users: ['id', 'name', 'user_id', 'password_hash', 'visible_password', 'role_id', 'block_id', 'gram_panchayat_id', 'is_active', 'created_at', 'last_login_at'],
     roles: ['id', 'label_en', 'label_hi'],
     schemes: ['id', 'code', 'name', 'description', 'color', 'is_active', 'fields_json'],
     blocks: ['id', 'code', 'name_en', 'name_hi', 'is_active'],
@@ -157,11 +157,11 @@ function initSchemaAndSeed_(ss) {
   const userSheet = ss.getSheetByName('users');
   if (userSheet.getLastRow() < 2) {
     const now = new Date().toISOString();
-    userSheet.appendRow(['USR-001', 'District Administrator', 'admin', sha256_('Admin@123'), 'district_admin', '', '', true, now, '']);
-    userSheet.appendRow(['USR-002', 'Block Officer – Dantewada', 'block_dantewada', sha256_('Dantewada@123'), 'block_user', 'BLK-DTW', '', true, now, '']);
-    userSheet.appendRow(['USR-003', 'Block Officer – Geedam', 'block_geedam', sha256_('Geedam@123'), 'block_user', 'BLK-GDM', '', true, now, '']);
-    userSheet.appendRow(['USR-004', 'Block Officer – Katekalyan', 'block_katekalyan', sha256_('Katekalyan@123'), 'block_user', 'BLK-KTK', '', true, now, '']);
-    userSheet.appendRow(['USR-005', 'Block Officer – Kuakonda', 'block_kuakonda', sha256_('Kuakonda@123'), 'block_user', 'BLK-KKD', '', true, now, '']);
+    userSheet.appendRow(['USR-001', 'District Administrator', 'admin', sha256_('Admin@123'), 'Admin@123', 'district_admin', '', '', true, now, '']);
+    userSheet.appendRow(['USR-002', 'Block Officer – Dantewada', 'block_dantewada', sha256_('Dantewada@123'), 'Dantewada@123', 'block_user', 'BLK-DTW', '', true, now, '']);
+    userSheet.appendRow(['USR-003', 'Block Officer – Geedam', 'block_geedam', sha256_('Geedam@123'), 'Geedam@123', 'block_user', 'BLK-GDM', '', true, now, '']);
+    userSheet.appendRow(['USR-004', 'Block Officer – Katekalyan', 'block_katekalyan', sha256_('Katekalyan@123'), 'Katekalyan@123', 'block_user', 'BLK-KTK', '', true, now, '']);
+    userSheet.appendRow(['USR-005', 'Block Officer – Kuakonda', 'block_kuakonda', sha256_('Kuakonda@123'), 'Kuakonda@123', 'block_user', 'BLK-KKD', '', true, now, '']);
   }
 }
 
@@ -285,6 +285,7 @@ function handleLogout_(ss, token) {
 function handleBootstrap_(ss, user) {
   const safeUser = Object.assign({}, user);
   delete safeUser.password_hash;
+  delete safeUser.visible_password;
   return {
     ok: true,
     data: {
@@ -463,21 +464,49 @@ function handleSaveScheme_(ss, user, payload) {
   return { ok: true };
 }
 
+function ensureVisiblePasswordCol_(ss) {
+  const sheet = ss.getSheetByName('users');
+  if (!sheet || sheet.getLastColumn() < 1) return;
+  const headers = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0];
+  if (headers.indexOf('visible_password') === -1) {
+    sheet.getRange(1, sheet.getLastColumn() + 1).setValue('visible_password');
+  }
+}
+
 function handleListUsers_(ss, user) {
   if (user.role_id !== 'district_admin') return { ok: false, error: 'Unauthorized' };
-  return { ok: true, data: readTable_(ss, 'users').map((u) => { const c = Object.assign({}, u); delete c.password_hash; return c; }) };
+  ensureVisiblePasswordCol_(ss);
+  const defaultPasswords = ['Admin@123', 'Dantewada@123', 'Geedam@123', 'Katekalyan@123', 'Kuakonda@123'];
+  const hashToPass = {};
+  defaultPasswords.forEach((p) => { hashToPass[sha256_(p)] = p; });
+  return {
+    ok: true,
+    data: readTable_(ss, 'users').map((u) => {
+      const c = Object.assign({}, u);
+      if (!c.visible_password && c.password_hash && hashToPass[c.password_hash]) {
+        c.visible_password = hashToPass[c.password_hash];
+        updateObjById_(ss, 'users', 'id', c.id, { visible_password: c.visible_password });
+      }
+      delete c.password_hash;
+      return c;
+    }),
+  };
 }
 
 function handleSaveUser_(ss, user, payload) {
   if (user.role_id !== 'district_admin') return { ok: false, error: 'Unauthorized' };
+  ensureVisiblePasswordCol_(ss);
   if (payload.id) {
     const upd = { name: payload.name, user_id: payload.user_id, role_id: payload.role_id, block_id: payload.block_id || '', gram_panchayat_id: payload.gram_panchayat_id || '', is_active: payload.is_active };
-    if (payload.password) upd.password_hash = sha256_(payload.password);
+    if (payload.password) {
+      upd.password_hash = sha256_(payload.password);
+      upd.visible_password = String(payload.password);
+    }
     updateObjById_(ss, 'users', 'id', payload.id, upd);
     return { ok: true };
   }
   const id = 'USR-' + Date.now();
-  appendObj_(ss, 'users', { id, name: payload.name, user_id: payload.user_id, password_hash: sha256_(payload.password), role_id: payload.role_id, block_id: payload.block_id || '', gram_panchayat_id: payload.gram_panchayat_id || '', is_active: true, created_at: new Date().toISOString(), last_login_at: '' });
+  appendObj_(ss, 'users', { id, name: payload.name, user_id: payload.user_id, password_hash: sha256_(payload.password), visible_password: String(payload.password || ''), role_id: payload.role_id, block_id: payload.block_id || '', gram_panchayat_id: payload.gram_panchayat_id || '', is_active: true, created_at: new Date().toISOString(), last_login_at: '' });
   return { ok: true, data: { id } };
 }
 

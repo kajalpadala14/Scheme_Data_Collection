@@ -51,41 +51,52 @@ export function PortalLayout({ route, onNavigate, children }: PortalLayoutProps)
           setMobileOpen(false);
         }}
         aria-current={active ? 'page' : undefined}
-        className={`w-full flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors cursor-pointer text-left ${
+        className={`group relative w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition-all duration-150 cursor-pointer text-left ${
           active
-            ? 'bg-blue-700 text-white shadow-sm'
-            : 'text-slate-200 hover:bg-slate-800 hover:text-white'
+            ? 'bg-gradient-to-r from-blue-600 to-blue-700 text-white shadow-md shadow-blue-950/40 ring-1 ring-blue-400/30'
+            : 'text-slate-300 hover:bg-slate-800/80 hover:text-white'
         }`}
       >
-        {icon}
+        {active && (
+          <span
+            aria-hidden="true"
+            className="absolute left-0 top-2 bottom-2 w-1 rounded-r-full bg-amber-400"
+          />
+        )}
+        <span className={active ? 'text-amber-300' : 'text-slate-400 group-hover:text-slate-200'}>
+          {icon}
+        </span>
         <span className="truncate">{label}</span>
       </button>
     );
   };
 
   const sidebarContent = (
-    <div className="flex flex-col h-full bg-slate-900 text-slate-100">
-      <div className="p-4 border-b border-slate-800 flex items-center justify-between gap-2">
-        <div className="flex items-center gap-2.5 min-w-0">
-          <div className="w-9 h-9 rounded-lg bg-amber-500/20 border border-amber-400/40 flex items-center justify-center shrink-0">
+    <div className="flex flex-col h-full bg-gradient-to-b from-slate-950 via-slate-900 to-slate-950 text-slate-100">
+      <div className="px-4 py-4 border-b border-slate-800/90 flex items-center justify-between gap-2 bg-slate-950/60">
+        <div className="flex items-center gap-3 min-w-0">
+          <div className="w-10 h-10 rounded-xl bg-amber-500/20 border border-amber-400/40 flex items-center justify-center shrink-0 shadow-inner">
             <Building2 className="w-5 h-5 text-amber-400" aria-hidden="true" />
           </div>
           <div className="min-w-0">
-            <div className="text-sm font-bold truncate">{t('portalTitle')}</div>
-            <div className="text-[11px] text-slate-400 truncate">जिला पंचायत दंतेवाड़ा</div>
+            <div className="text-sm font-bold text-white truncate">{t('portalTitle')}</div>
+            <div className="text-[11px] text-amber-300/90 font-medium truncate">जिला पंचायत दंतेवाड़ा</div>
           </div>
         </div>
         <button
           type="button"
           onClick={() => setMobileOpen(false)}
           aria-label="Close navigation"
-          className="lg:hidden p-1.5 rounded text-slate-400 hover:text-white"
+          className="lg:hidden p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800"
         >
           <X className="w-5 h-5" />
         </button>
       </div>
 
-      <nav aria-label="Main Navigation" className="flex-1 overflow-y-auto p-3 space-y-1">
+      <nav aria-label="Main Navigation" className="flex-1 overflow-y-auto px-3 py-4 space-y-1">
+        <p className="px-3 pb-1.5 text-[10px] font-semibold uppercase tracking-widest text-slate-500">
+          {lang === 'hi' ? 'मुख्य मेनू' : 'Main Menu'}
+        </p>
         {navBtn(t('dashboard'), <LayoutDashboard className="w-4 h-4 shrink-0" />, { page: 'dashboard' })}
         {navBtn(t('schemeManagement'), <FolderKanban className="w-4 h-4 shrink-0" />, { page: 'schemes' })}
         {hasRole('district_admin', 'block_user') &&
@@ -94,26 +105,32 @@ export function PortalLayout({ route, onNavigate, children }: PortalLayoutProps)
         {navBtn(t('workProgress'), <TrendingUp className="w-4 h-4 shrink-0" />, { page: 'work-progress' })}
         {navBtn(t('reports'), <FileSpreadsheet className="w-4 h-4 shrink-0" />, { page: 'reports' })}
         {hasRole('district_admin') && (
-          <>
-            <div className="pt-3 mt-3 border-t border-slate-800 space-y-1">
-              {navBtn(t('userManagement'), <Users className="w-4 h-4 shrink-0" />, { page: 'users' })}
-              {navBtn(t('settings'), <Settings className="w-4 h-4 shrink-0" />, { page: 'settings' })}
-            </div>
-          </>
+          <div className="pt-4 mt-4 border-t border-slate-800/80 space-y-1">
+            <p className="px-3 pb-1.5 text-[10px] font-semibold uppercase tracking-widest text-slate-500">
+              {lang === 'hi' ? 'प्रशासन' : 'Administration'}
+            </p>
+            {navBtn(t('userManagement'), <Users className="w-4 h-4 shrink-0" />, { page: 'users' })}
+            {navBtn(t('settings'), <Settings className="w-4 h-4 shrink-0" />, { page: 'settings' })}
+          </div>
         )}
       </nav>
 
-      <div className="p-3 border-t border-slate-800 bg-slate-950/50">
-        <div className="px-2 py-1.5 mb-2">
-          <div className="text-xs font-semibold text-white truncate">{user.name}</div>
-          <div className="text-[11px] text-amber-300 truncate">
-            {lang === 'hi' ? userRole?.label_hi : userRole?.label_en}
+      <div className="p-3 border-t border-slate-800/90 bg-slate-950/80 space-y-2.5">
+        <div className="flex items-center gap-2.5 px-2.5 py-2 rounded-xl bg-slate-900/90 border border-slate-800">
+          <div className="w-8 h-8 rounded-lg bg-blue-600/20 border border-blue-400/30 text-blue-300 flex items-center justify-center text-xs font-bold shrink-0">
+            {user.name.trim().charAt(0).toUpperCase()}
+          </div>
+          <div className="min-w-0">
+            <div className="text-xs font-semibold text-white truncate">{user.name}</div>
+            <div className="text-[11px] text-amber-300 truncate">
+              {lang === 'hi' ? userRole?.label_hi : userRole?.label_en}
+            </div>
           </div>
         </div>
         <button
           type="button"
           onClick={logout}
-          className="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-lg bg-slate-800 hover:bg-red-700/90 text-slate-200 hover:text-white text-sm font-medium transition-colors cursor-pointer"
+          className="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-xl bg-slate-800/90 hover:bg-red-600 text-slate-200 hover:text-white text-sm font-medium border border-slate-700/60 hover:border-red-500 transition-colors cursor-pointer"
         >
           <LogOut className="w-4 h-4" />
           {t('logout')}
@@ -123,20 +140,20 @@ export function PortalLayout({ route, onNavigate, children }: PortalLayoutProps)
   );
 
   return (
-    <div className="min-h-screen flex bg-slate-50">
-      <aside className="hidden lg:block w-68 shrink-0 border-r border-slate-200 no-print">
-        <div className="sticky top-0 h-screen">{sidebarContent}</div>
+    <div className="min-h-screen lg:h-screen lg:overflow-hidden flex bg-slate-50">
+      <aside className="hidden lg:block w-72 shrink-0 border-r border-slate-800 no-print h-screen">
+        {sidebarContent}
       </aside>
 
       {mobileOpen && (
         <div className="fixed inset-0 z-50 lg:hidden flex no-print">
-          <div className="fixed inset-0 bg-slate-900/60" onClick={() => setMobileOpen(false)} aria-hidden="true" />
-          <aside className="relative w-72 max-w-[85vw] h-full z-10">{sidebarContent}</aside>
+          <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs" onClick={() => setMobileOpen(false)} aria-hidden="true" />
+          <aside className="relative w-72 max-w-[85vw] h-full z-10 shadow-2xl">{sidebarContent}</aside>
         </div>
       )}
 
-      <div className="flex-1 flex flex-col min-w-0">
-        <header className="sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-slate-200 px-3 sm:px-6 py-2.5 sm:py-3 no-print">
+      <div className="flex-1 flex flex-col min-w-0 lg:h-screen lg:overflow-hidden">
+        <header className="sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-slate-200 shadow-xs px-3 sm:px-6 py-2.5 sm:py-3 no-print shrink-0">
           <div className="flex items-center justify-between gap-2 sm:gap-3">
             <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
               <button
@@ -170,7 +187,9 @@ export function PortalLayout({ route, onNavigate, children }: PortalLayoutProps)
           </div>
         </header>
 
-        <main className="flex-1 p-3 sm:p-6 pb-24 lg:pb-6 max-w-[1440px] w-full mx-auto">{children}</main>
+        <main className="flex-1 lg:overflow-y-auto p-3 sm:p-6 pb-24 lg:pb-8">
+          <div className="max-w-[1440px] w-full mx-auto">{children}</div>
+        </main>
 
         {/* Mobile Bottom Navigation Bar */}
         <nav
