@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { FileSpreadsheet, FileText, Landmark, Search } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { rpc } from '../services/api';
-import { exportWorksToExcel, exportWorksToPdf } from '../utils/exportUtils';
+import { exportBlockMonitoringToExcel, exportBlockMonitoringToPdf } from '../utils/exportUtils';
 import type { WorkItem } from '../types/portal';
 
 export function BlockMonitoringPage() {
@@ -16,6 +16,7 @@ export function BlockMonitoringPage() {
   const [works, setWorks] = useState<WorkItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [gpSearch, setGpSearch] = useState('');
+  const [exportingPdf, setExportingPdf] = useState(false);
 
   useEffect(() => {
     setLoading(true);
@@ -50,36 +51,43 @@ export function BlockMonitoringPage() {
         <div className="flex flex-wrap gap-2">
           <button
             type="button"
-            disabled={works.length === 0}
-            onClick={() =>
-              exportWorksToExcel(
+            disabled={loading || !selectedBlock || blockGPs.length === 0}
+            onClick={() => {
+              if (!selectedBlock) return;
+              exportBlockMonitoringToExcel(
+                selectedBlock,
+                blockGPs,
                 works,
                 schemes,
                 blocks,
                 gramPanchayats,
-                `Block_${selectedBlock?.name_en || 'Report'}.xlsx`
-              )
-            }
-            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-emerald-700 text-white text-xs font-semibold disabled:opacity-50 cursor-pointer"
+                `Block_${selectedBlock.name_en}_Report.xlsx`
+              );
+            }}
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold disabled:opacity-50 cursor-pointer"
           >
             <FileSpreadsheet className="w-4 h-4" /> Export Block Excel
           </button>
           <button
             type="button"
-            disabled={works.length === 0}
-            onClick={() =>
-              exportWorksToPdf(
-                works,
-                schemes,
-                blocks,
-                gramPanchayats,
-                `Block Monitoring Report – ${selectedBlock?.name_en}`,
-                `Block_${selectedBlock?.name_en || 'Report'}.pdf`
-              )
-            }
-            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-slate-800 text-white text-xs font-semibold disabled:opacity-50 cursor-pointer"
+            disabled={loading || exportingPdf || !selectedBlock || blockGPs.length === 0}
+            onClick={async () => {
+              if (!selectedBlock) return;
+              setExportingPdf(true);
+              try {
+                await exportBlockMonitoringToPdf(
+                  selectedBlock,
+                  blockGPs,
+                  works,
+                  `Block_${selectedBlock.name_en}_Report.pdf`
+                );
+              } finally {
+                setExportingPdf(false);
+              }
+            }}
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-slate-800 hover:bg-slate-900 text-white text-xs font-semibold disabled:opacity-50 cursor-pointer"
           >
-            <FileText className="w-4 h-4" /> Export Block PDF
+            <FileText className="w-4 h-4" /> {exportingPdf ? 'Exporting PDF...' : 'Export Block PDF'}
           </button>
         </div>
       </div>

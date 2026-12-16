@@ -285,3 +285,126 @@ export async function exportConsolidatedToPdf(
 
   await renderHtmlToPdf(html, filename);
 }
+
+export function exportBlockMonitoringToExcel(
+  block: Block,
+  blockGPs: GramPanchayat[],
+  works: WorkItem[],
+  schemes: Scheme[],
+  blocks: Block[],
+  gramPanchayats: GramPanchayat[],
+  filename?: string
+) {
+  const gpRows = blockGPs.map((gp, idx) => {
+    const gw = works.filter((w) => w.gram_panchayat_id === gp.id);
+    const photoCount = gw.reduce(
+      (sum, w) => sum + (w.attachments || []).filter((a) => a.file_type?.startsWith('image/')).length,
+      0
+    );
+    const gpLabel = gp.name_en === gp.name_hi ? gp.name_hi : `${gp.name_en} (${gp.name_hi})`;
+    return {
+      'क्र.': idx + 1,
+      'ग्राम पंचायत (Gram Panchayat)': gpLabel,
+      'Total Works': gw.length,
+      'Ongoing': gw.filter((w) => w.status === 'Ongoing').length,
+      'Completed': gw.filter((w) => w.status === 'Completed').length,
+      'Pending / On Hold': gw.filter((w) => w.status === 'Not Started' || w.status === 'On Hold').length,
+      'Photos': photoCount,
+    };
+  });
+
+  const wb = XLSX.utils.book_new();
+  const gpSheet = XLSX.utils.json_to_sheet(gpRows);
+  XLSX.utils.book_append_sheet(wb, gpSheet, 'GP Summary');
+
+  if (works.length > 0) {
+    const workRows = buildRows(works, schemes, blocks, gramPanchayats);
+    const workSheet = XLSX.utils.json_to_sheet(workRows);
+    XLSX.utils.book_append_sheet(wb, workSheet, 'Works');
+  }
+
+  XLSX.writeFile(wb, filename || `Block_${block.name_en}_Report.xlsx`);
+}
+
+export async function exportBlockMonitoringToPdf(
+  block: Block,
+  blockGPs: GramPanchayat[],
+  works: WorkItem[],
+  filename?: string
+) {
+  const gpStats = blockGPs.map((gp, idx) => {
+    const gw = works.filter((w) => w.gram_panchayat_id === gp.id);
+    const ongoing = gw.filter((w) => w.status === 'Ongoing').length;
+    const completed = gw.filter((w) => w.status === 'Completed').length;
+    const pending = gw.filter((w) => w.status === 'Not Started' || w.status === 'On Hold').length;
+    const photos = gw.reduce(
+      (sum, w) => sum + (w.attachments || []).filter((a) => a.file_type?.startsWith('image/')).length,
+      0
+    );
+    const gpLabel = gp.name_en === gp.name_hi ? gp.name_hi : `${gp.name_en} (${gp.name_hi})`;
+    return { srNo: idx + 1, gpLabel, total: gw.length, ongoing, completed, pending, photos };
+  });
+
+  const totals = gpStats.reduce(
+    (acc, r) => ({
+      total: acc.total + r.total,
+      ongoing: acc.ongoing + r.ongoing,
+      completed: acc.completed + r.completed,
+      pending: acc.pending + r.pending,
+      photos: acc.photos + r.photos,
+    }),
+    { total: 0, ongoing: 0, completed: 0, pending: 0, photos: 0 }
+  );
+
+  const rowsHtml = gpStats
+    .map(
+      (r, idx) => `
+      <tr style="background:${idx % 2 === 0 ? '#ffffff' : '#f8fafc'};">
+        <td style="border:1px solid #cbd5e1;padding:6px;text-align:center;">${r.srNo}</td>
+        <td style="border:1px solid #cbd5e1;padding:6px;font-weight:600;">${esc(r.gpLabel)}</td>
+        <td style="border:1px solid #cbd5e1;padding:6px;text-align:center;font-weight:700;">${r.total}</td>
+        <td style="border:1px solid #cbd5e1;padding:6px;text-align:center;color:#1d4ed8;">${r.ongoing}</td>
+        <td style="border:1px solid #cbd5e1;padding:6px;text-align:center;color:#15803d;">${r.completed}</td>
+        <td style="border:1px solid #cbd5e1;padding:6px;text-align:center;color:#b45309;">${r.pending}</td>
+        <td style="border:1px solid #cbd5e1;padding:6px;text-align:center;">${r.photos}</td>
+      </tr>`
+    )
+    .join('');
+
+  const html = `
+    <div style="margin-bottom:12px;">
+      <h2 style="margin:0;font-size:18px;font-weight:700;color:#0f172a;">
+        Block Monitoring Report – ${esc(block.name_en)} (${esc(block.name_hi)})
+      </h2>
+      <p style="margin:4px 0 0;font-size:12px;color:#475569;">
+        Gram Panchayats: ${blockGPs.length} | Total Works: ${works.length} | Generated: ${esc(new Date().toLocaleString())}
+      </p>
+    </div>
+    <table style="width:100%;border-collapse:collapse;font-size:12px;">
+      <thead>
+        <tr style="background:#1e3a8a;color:#ffffff;">
+          <th style="border:1px solid #1e3a8a;padding:7px;">क्र.</th>
+          <th style="border:1px solid #1e3a8a;padding:7px;text-align:left;">Gram Panchayat</th>
+          <th style="border:1px solid #1e3a8a;padding:7px;">Total Works</th>
+          <th style="border:1px solid #1e3a8a;padding:7px;">Ongoing</th>
+          <th style="border:1px solid #1e3a8a;padding:7px;">Completed</th>
+          <th style="border:1px solid #1e3a8a;padding:7px;">Pending / On Hold</th>
+          <th style="border:1px solid #1e3a8a;padding:7px;">Photos</th>
+        </tr>
+      </thead>
+      <tbody>${rowsHtml}</tbody>
+      <tfoot>
+        <tr style="background:#f1f5f9;font-weight:700;">
+          <td colspan="2" style="border:1px solid #cbd5e1;padding:7px;text-align:right;">Total</td>
+          <td style="border:1px solid #cbd5e1;padding:7px;text-align:center;">${totals.total}</td>
+          <td style="border:1px solid #cbd5e1;padding:7px;text-align:center;color:#1d4ed8;">${totals.ongoing}</td>
+          <td style="border:1px solid #cbd5e1;padding:7px;text-align:center;color:#15803d;">${totals.completed}</td>
+          <td style="border:1px solid #cbd5e1;padding:7px;text-align:center;color:#b45309;">${totals.pending}</td>
+          <td style="border:1px solid #cbd5e1;padding:7px;text-align:center;">${totals.photos}</td>
+        </tr>
+      </tfoot>
+    </table>
+  `;
+
+  await renderHtmlToPdf(html, filename || `Block_${block.name_en}_Report.pdf`);
+}
