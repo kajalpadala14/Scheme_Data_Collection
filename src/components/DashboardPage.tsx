@@ -45,7 +45,24 @@ export function DashboardPage({ schemeId, onNavigate }: DashboardPageProps) {
 
   useEffect(() => {
     let active = true;
-    setLoading(true);
+    const cacheKey = `zp_dantewada_stats_${schemeId || 'all'}`;
+    let hasCached = false;
+    try {
+      const raw = sessionStorage.getItem(cacheKey);
+      if (raw) {
+        const parsed = JSON.parse(raw) as { stats: DistrictDashboardStats; works: WorkItem[] };
+        if (parsed?.stats) {
+          setStats(parsed.stats);
+          setSchemeWorks(parsed.works || []);
+          setLoading(false);
+          hasCached = true;
+        }
+      }
+    } catch {
+      // ignore cache errors
+    }
+
+    if (!hasCached) setLoading(true);
     setError('');
     Promise.all([
       rpc<DistrictDashboardStats>('getDashboardStats', { scheme_id: schemeId || null }),
@@ -55,10 +72,15 @@ export function DashboardPage({ schemeId, onNavigate }: DashboardPageProps) {
         if (active) {
           setStats(s);
           setSchemeWorks(wList);
+          try {
+            sessionStorage.setItem(cacheKey, JSON.stringify({ stats: s, works: wList }));
+          } catch {
+            // ignore quota
+          }
         }
       })
       .catch((err) => {
-        if (active) setError(err instanceof Error ? err.message : 'Failed to load dashboard');
+        if (active && !hasCached) setError(err instanceof Error ? err.message : 'Failed to load dashboard');
       })
       .finally(() => {
         if (active) setLoading(false);

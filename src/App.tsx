@@ -1,17 +1,34 @@
-import { useState } from 'react';
+import { lazy, Suspense, useState } from 'react';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { isEnvConfigured } from './services/api';
 import { LoginPage } from './components/LoginPage';
 import { PortalLayout, type NavRoute } from './components/PortalLayout';
 import { DashboardPage } from './components/DashboardPage';
-import { SchemeManagementPage } from './components/SchemeManagementPage';
-import { DataEntryPage } from './components/DataEntryPage';
-import { BlockMonitoringPage } from './components/BlockMonitoringPage';
-import { GpMonitoringPage } from './components/GpMonitoringPage';
-import { WorkProgressPage } from './components/WorkProgressPage';
-import { ReportsPage } from './components/ReportsPage';
-import { UsersPage } from './components/UsersPage';
-import { SettingsPage } from './components/SettingsPage';
+
+const SchemeManagementPage = lazy(() =>
+  import('./components/SchemeManagementPage').then((m) => ({ default: m.SchemeManagementPage }))
+);
+const DataEntryPage = lazy(() =>
+  import('./components/DataEntryPage').then((m) => ({ default: m.DataEntryPage }))
+);
+const BlockMonitoringPage = lazy(() =>
+  import('./components/BlockMonitoringPage').then((m) => ({ default: m.BlockMonitoringPage }))
+);
+const GpMonitoringPage = lazy(() =>
+  import('./components/GpMonitoringPage').then((m) => ({ default: m.GpMonitoringPage }))
+);
+const WorkProgressPage = lazy(() =>
+  import('./components/WorkProgressPage').then((m) => ({ default: m.WorkProgressPage }))
+);
+const ReportsPage = lazy(() =>
+  import('./components/ReportsPage').then((m) => ({ default: m.ReportsPage }))
+);
+const UsersPage = lazy(() =>
+  import('./components/UsersPage').then((m) => ({ default: m.UsersPage }))
+);
+const SettingsPage = lazy(() =>
+  import('./components/SettingsPage').then((m) => ({ default: m.SettingsPage }))
+);
 
 function PortalShell() {
   const { user, loading } = useAuth();
@@ -90,7 +107,15 @@ function PortalShell() {
 
   return (
     <PortalLayout route={route} onNavigate={setRoute}>
-      {renderPage()}
+      <Suspense
+        fallback={
+          <div className="p-8 bg-white rounded-xl border border-slate-200 text-center text-slate-600">
+            Loading module...
+          </div>
+        }
+      >
+        {renderPage()}
+      </Suspense>
     </PortalLayout>
   );
 }

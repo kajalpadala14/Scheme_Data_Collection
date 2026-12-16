@@ -75,7 +75,11 @@ function getOrInitSpreadsheet_() {
   if (!ss.getSheetByName('users')) {
     initSchemaAndSeed_(ss);
   } else {
-    migrateUsersToUserId_(ss);
+    const props = PropertiesService.getScriptProperties();
+    if (!props.getProperty('USERS_MIGRATED_V2')) {
+      migrateUsersToUserId_(ss);
+      props.setProperty('USERS_MIGRATED_V2', '1');
+    }
   }
   return ss;
 }
@@ -265,9 +269,8 @@ function handleLogin_(ss, payload) {
   const now = new Date().toISOString();
   appendObj_(ss, 'sessions', { token, user_id: user.id, created_at: now });
   updateObjById_(ss, 'users', 'id', user.id, { last_login_at: now });
-  const safeUser = Object.assign({}, user);
-  delete safeUser.password_hash;
-  return { ok: true, data: { token, user: safeUser } };
+  const bootstrap = handleBootstrap_(ss, user).data;
+  return { ok: true, data: { token, user: bootstrap.user, bootstrap } };
 }
 
 function handleLogout_(ss, token) {
@@ -318,12 +321,37 @@ function handleListWorks_(ss, user, payload) {
 }
 
 function handleDashboardStats_(ss, user, schemeFilter) {
-  const works = handleListWorks_(ss, user, { scheme_id: schemeFilter }).data || [];
+  let works = readTable_(ss, 'works').filter((w) => !(w.is_deleted === true || w.is_deleted === 'true'));
+  if (user.role_id === 'block_user' && user.block_id) works = works.filter((w) => w.block_id === user.block_id);
+  if (user.role_id === 'gp_user' && user.gram_panchayat_id) works = works.filter((w) => w.gram_panchayat_id === user.gram_panchayat_id);
+  if (schemeFilter) works = works.filter((w) => w.scheme_id === schemeFilter);
+
   const schemes = readTable_(ss, 'schemes');
   const blocks = readTable_(ss, 'blocks');
   const gps = readTable_(ss, 'gram_panchayats');
+  const progressLogs = readTable_(ss, 'progress_logs');
+  const attachments = readTable_(ss, 'attachments');
+
   const totalWorks = works.length;
-  const overallProgress = totalWorks ? Math.round(works.reduce((s, w) => s + Number(w.progress_percent || 0), 0) / totalWorks) : 0;
+  let progressSum = 0;
+  let notStartedWorks = 0;
+  let ongoingWorks = 0;
+  let completedWorks = 0;
+  let onHoldWorks = 0;
+  const workMap = {};
+
+  works.forEach((w) => {
+    const p = Number(w.progress_percent || 0);
+    w._progress = p;
+    progressSum += p;
+    workMap[w.id] = w;
+    if (w.status === 'Not Started') notStartedWorks++;
+    else if (w.status === 'Ongoing') ongoingWorks++;
+    else if (w.status === 'Completed') completedWorks++;
+    else if (w.status === 'On Hold') onHoldWorks++;
+  });
+
+  const overallProgress = totalWorks ? Math.round(progressSum / totalWorks) : 0;
 
   return {
     ok: true,
@@ -332,27 +360,27 @@ function handleDashboardStats_(ss, user, schemeFilter) {
       totalBlocks: blocks.length,
       totalGramPanchayats: gps.length,
       totalWorks,
-      notStartedWorks: works.filter((w) => w.status === 'Not Started').length,
-      ongoingWorks: works.filter((w) => w.status === 'Ongoing').length,
-      completedWorks: works.filter((w) => w.status === 'Completed').length,
-      onHoldWorks: works.filter((w) => w.status === 'On Hold').length,
+      notStartedWorks,
+      ongoingWorks,
+      completedWorks,
+      onHoldWorks,
       overallProgress,
       byScheme: schemes.map((sch) => {
         const sw = works.filter((w) => w.scheme_id === sch.id);
-        return { scheme_id: sch.id, name: sch.name, total: sw.length, ongoing: sw.filter((w) => w.status === 'Ongoing').length, completed: sw.filter((w) => w.status === 'Completed').length, avgProgress: sw.length ? Math.round(sw.reduce((a, b) => a + b.progress_percent, 0) / sw.length) : 0 };
+        return { scheme_id: sch.id, name: sch.name, total: sw.length, ongoing: sw.filter((w) => w.status === 'Ongoing').length, completed: sw.filter((w) => w.status === 'Completed').length, avgProgress: sw.length ? Math.round(sw.reduce((a, b) => a + b._progress, 0) / sw.length) : 0 };
       }),
       byBlock: blocks.map((b) => {
         const bw = works.filter((w) => w.block_id === b.id);
-        return { block_id: b.id, name_en: b.name_en, total: bw.length, ongoing: bw.filter((w) => w.status === 'Ongoing').length, completed: bw.filter((w) => w.status === 'Completed').length, avgProgress: bw.length ? Math.round(bw.reduce((a, b) => a + b.progress_percent, 0) / bw.length) : 0 };
+        return { block_id: b.id, name_en: b.name_en, total: bw.length, ongoing: bw.filter((w) => w.status === 'Ongoing').length, completed: bw.filter((w) => w.status === 'Completed').length, avgProgress: bw.length ? Math.round(bw.reduce((a, b) => a + b._progress, 0) / bw.length) : 0 };
       }),
       byGP: [],
-      recentUpdates: readTable_(ss, 'progress_logs').reverse().slice(0, 8),
-      latestPhotos: readTable_(ss, 'attachments')
+      recentUpdates: progressLogs.slice(-8).reverse(),
+      latestPhotos: attachments
         .filter((a) => String(a.file_type).indexOf('image/') === 0)
+        .slice(-8)
         .reverse()
-        .slice(0, 8)
         .map((a) => {
-          const w = works.find((x) => x.id === a.work_id);
+          const w = workMap[a.work_id];
           return Object.assign({}, a, { work_title: w ? w.work_title : a.work_id });
         }),
     },

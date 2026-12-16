@@ -238,7 +238,22 @@ app.post('/api/rpc', (req, res) => {
       db.sessions[newToken] = { user_id: user.id, created_at: new Date().toISOString() };
       logActivity(db, user, 'LOGIN', 'user', user.id, `Logged in (${user.role_id})`);
       saveDb(db);
-      return res.json({ ok: true, data: { token: newToken, user: sanitizeUser(user) } });
+      const safeUser = sanitizeUser(user);
+      return res.json({
+        ok: true,
+        data: {
+          token: newToken,
+          user: safeUser,
+          bootstrap: {
+            user: safeUser,
+            roles: db.roles,
+            schemes: db.schemes,
+            blocks: db.blocks,
+            gram_panchayats: db.gram_panchayats,
+            settings: db.settings,
+          },
+        },
+      });
     }
 
     if (action === 'logout') {
