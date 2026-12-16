@@ -1,0 +1,457 @@
+/**
+ * Zila Panchayat Dantewada – Scheme-wise Data Collection & Work Progress Monitoring Portal
+ * Google Apps Script Backend (Connected to Spreadsheet 1JB9Zzx5Rj3slT1pPOC8Nv5feqqYl7XSbEootFjNEg18 + Google Drive)
+ *
+ * IMPORTANT: Deploy this script as a Web App while signed in as ceozpdnt@gmail.com:
+ *   Execute as: Me (ceozpdnt@gmail.com)
+ *   Who has access: Anyone
+ */
+
+const TARGET_SPREADSHEET_ID = '1JB9Zzx5Rj3slT1pPOC8Nv5feqqYl7XSbEootFjNEg18';
+const DRIVE_FOLDER_PROP = 'ZP_DANTEWADA_DRIVE_FOLDER_ID';
+const OWNER_EMAIL = 'ceozpdnt@gmail.com';
+const DATA_COLLECTION_SHEET = 'DATA_Collection';
+
+function doGet() {
+  return ContentService.createTextOutput(
+    JSON.stringify({ ok: true, service: 'ZP Dantewada Scheme Monitoring API', status: 'running' })
+  ).setMimeType(ContentService.MimeType.JSON);
+}
+
+function doPost(e) {
+  try {
+    const body = JSON.parse(e.postData.contents || '{}');
+    const action = body.action;
+    const token = body.token;
+    const payload = body.payload || {};
+    const ss = getOrInitSpreadsheet_();
+
+    if (action === 'login') return jsonOut_(handleLogin_(ss, payload));
+    if (action === 'logout') return jsonOut_(handleLogout_(ss, token));
+
+    const user = getAuthUser_(ss, token);
+    if (!user) return jsonOut_({ ok: false, error: 'Session expired or invalid.' });
+
+    switch (action) {
+      case 'getBootstrap': return jsonOut_(handleBootstrap_(ss, user));
+      case 'getDashboardStats': return jsonOut_(handleDashboardStats_(ss, user, payload.scheme_id || null));
+      case 'listWorks': return jsonOut_(handleListWorks_(ss, user, payload));
+      case 'saveWork': return jsonOut_(handleSaveWork_(ss, user, payload));
+      case 'updateWorkProgress': return jsonOut_(handleUpdateProgress_(ss, user, payload));
+      case 'uploadAttachment': return jsonOut_(handleUploadAttachment_(ss, user, payload));
+      case 'deleteWork': return jsonOut_(handleDeleteWork_(ss, user, payload));
+      case 'saveScheme': return jsonOut_(handleSaveScheme_(ss, user, payload));
+      case 'listUsers': return jsonOut_(handleListUsers_(ss, user));
+      case 'saveUser': return jsonOut_(handleSaveUser_(ss, user, payload));
+      case 'saveBlock': return jsonOut_(handleSaveBlock_(ss, user, payload));
+      case 'saveGramPanchayat': return jsonOut_(handleSaveGP_(ss, user, payload));
+      case 'importGramPanchayats': return jsonOut_(handleImportGPs_(ss, user, payload));
+      case 'listActivityLogs': return jsonOut_(handleListLogs_(ss, user));
+      case 'saveSettings': return jsonOut_({ ok: true, data: payload });
+      default: return jsonOut_({ ok: false, error: 'Unknown action: ' + action });
+    }
+  } catch (err) {
+    return jsonOut_({ ok: false, error: err && err.message ? err.message : String(err) });
+  }
+}
+
+function jsonOut_(obj) {
+  return ContentService.createTextOutput(JSON.stringify(obj)).setMimeType(ContentService.MimeType.JSON);
+}
+
+function sha256_(text) {
+  const bytes = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, String(text));
+  return bytes.map((b) => ('0' + ((b < 0 ? b + 256 : b).toString(16))).slice(-2)).join('');
+}
+
+function getOrInitSpreadsheet_() {
+  let ss = null;
+  try {
+    ss = SpreadsheetApp.openById(TARGET_SPREADSHEET_ID);
+  } catch (err) {
+    ss = SpreadsheetApp.getActiveSpreadsheet();
+    if (!ss) throw err;
+  }
+  if (!ss.getSheetByName('users')) {
+    initSchemaAndSeed_(ss);
+  }
+  return ss;
+}
+
+function ensureSheet_(ss, name, headers) {
+  let sheet = ss.getSheetByName(name);
+  if (!sheet) {
+    sheet = ss.insertSheet(name);
+    sheet.appendRow(headers);
+  }
+  return sheet;
+}
+
+function initSchemaAndSeed_(ss) {
+  const schemas = {
+    users: ['id', 'name', 'email', 'password_hash', 'role_id', 'block_id', 'gram_panchayat_id', 'is_active', 'created_at', 'last_login_at'],
+    roles: ['id', 'label_en', 'label_hi'],
+    schemes: ['id', 'code', 'name', 'description', 'color', 'is_active', 'fields_json'],
+    blocks: ['id', 'code', 'name_en', 'name_hi', 'is_active'],
+    gram_panchayats: ['id', 'block_id', 'name_en', 'name_hi', 'lgd_code', 'is_active'],
+    works: ['id', 'scheme_id', 'block_id', 'gram_panchayat_id', 'work_title', 'work_code', 'status', 'progress_percent', 'responses_json', 'created_by', 'created_by_name', 'is_deleted', 'created_at', 'updated_at'],
+    progress_logs: ['id', 'work_id', 'status', 'progress_percent', 'remarks', 'updated_by', 'updated_by_id', 'created_at'],
+    attachments: ['id', 'work_id', 'scheme_id', 'file_name', 'file_type', 'file_size', 'url', 'drive_file_id', 'uploaded_by', 'uploaded_at'],
+    activity_logs: ['id', 'user_id', 'user_name', 'user_role', 'action', 'entity_type', 'entity_id', 'details', 'created_at'],
+    sessions: ['token', 'user_id', 'created_at'],
+  };
+  Object.keys(schemas).forEach((name) => ensureSheet_(ss, name, schemas[name]));
+
+  const rolesSheet = ss.getSheetByName('roles');
+  if (rolesSheet.getLastRow() < 2) {
+    rolesSheet.appendRow(['district_admin', 'District Administrator', 'जिला प्रशासक']);
+    rolesSheet.appendRow(['block_user', 'Block-level User', 'विकासखंड स्तरीय उपयोगकर्ता']);
+    rolesSheet.appendRow(['gp_user', 'Gram Panchayat-level User', 'ग्राम पंचायत स्तरीय उपयोगकर्ता']);
+  }
+
+  const schemesSheet = ss.getSheetByName('schemes');
+  if (schemesSheet.getLastRow() < 2) {
+    const schemeList = [
+      ['SCH-01', 'Scheme 01', 'अटल डिजिटल सुविधा केंद्र', 'अटल डिजिटल सुविधा केंद्र निर्माण एवं कार्य प्रगति निगरानी मॉड्यूल।', '#1d4ed8'],
+      ['SCH-02', 'Scheme 02', 'नवीन ग्राम पंचायत भवन', 'नवीन ग्राम पंचायत भवन निर्माण एवं प्रगति निगरानी मॉड्यूल।', '#0f766e'],
+      ['SCH-03', 'Scheme 03', 'महतारी सदन', 'महतारी सदन निर्माण एवं कार्य प्रगति निगरानी मॉड्यूल।', '#7c3aed'],
+      ['SCH-04', 'Scheme 04', 'मुख्यमंत्री समग्र ग्रामीण विकास योजना', 'मुख्यमंत्री समग्र ग्रामीण विकास योजना के अंतर्गत स्वीकृत कार्यों की निगरानी।', '#b45309'],
+      ['SCH-05', 'Scheme 05', 'क्षमता विकास योजना', 'क्षमता विकास योजना के अंतर्गत गतिविधियों एवं कार्यों की प्रगति निगरानी।', '#be123c'],
+      ['SCH-06', 'Scheme 06', 'जिला पंचायत विकास निधि', 'जिला पंचायत विकास निधि के अंतर्गत स्वीकृत एवं प्रगतिरत कार्यों की निगरानी।', '#0369a1'],
+    ];
+    schemeList.forEach((s) => schemesSheet.appendRow([s[0], s[1], s[2], s[3], s[4], true, '[]']));
+  }
+
+  const blockSheet = ss.getSheetByName('blocks');
+  if (blockSheet.getLastRow() < 2) {
+    blockSheet.appendRow(['BLK-DTW', 'DTW', 'Dantewada', 'दंतेवाड़ा', true]);
+    blockSheet.appendRow(['BLK-GDM', 'GDM', 'Geedam', 'गीदम', true]);
+    blockSheet.appendRow(['BLK-KTK', 'KTK', 'Katekalyan', 'कटेकल्याण', true]);
+    blockSheet.appendRow(['BLK-KKD', 'KKD', 'Kuakonda', 'कुआकोंडा', true]);
+  }
+
+  const userSheet = ss.getSheetByName('users');
+  if (userSheet.getLastRow() < 2) {
+    const now = new Date().toISOString();
+    userSheet.appendRow(['USR-001', 'District Administrator', 'district.admin@dantewada.gov.in', sha256_('Admin@123'), 'district_admin', '', '', true, now, '']);
+    userSheet.appendRow(['USR-002', 'Block Officer – Dantewada', 'block.dantewada@dantewada.gov.in', sha256_('Block@123'), 'block_user', 'BLK-DTW', '', true, now, '']);
+    userSheet.appendRow(['USR-003', 'GP Secretary – Chitalanka', 'gp.chitalanka@dantewada.gov.in', sha256_('Gp@123'), 'gp_user', 'BLK-DTW', 'GP-DTW-05', true, now, '']);
+  }
+}
+
+/**
+ * Sync all active works into the user-facing 12-column DATA_Collection tab.
+ */
+function syncDataCollectionTab_(ss) {
+  const sheet = ss.getSheetByName(DATA_COLLECTION_SHEET);
+  if (!sheet) return;
+
+  const works = readTable_(ss, 'works').filter((w) => !(w.is_deleted === true || w.is_deleted === 'true'));
+  const atts = readTable_(ss, 'attachments');
+
+  // Preserve Row 1 header, clear rows 2+
+  const lastRow = sheet.getLastRow();
+  if (lastRow > 1) {
+    sheet.getRange(2, 1, lastRow - 1, 12).clearContent();
+  }
+
+  works.forEach((w, idx) => {
+    let resp = {};
+    try { resp = JSON.parse(w.responses_json || '{}'); } catch (_) {}
+    const workPhotos = atts.filter((a) => a.work_id === w.id).map((a) => a.url);
+    const gpDisplay = resp.gp_name || resp.gram_panchayat_name || w.gram_panchayat_id;
+
+    sheet.getRange(idx + 2, 1, 1, 12).setValues([[
+      idx + 1,
+      gpDisplay,
+      w.work_title,
+      resp.work_site || '',
+      resp.admin_sanction_no_date || '',
+      resp.work_start_date || '',
+      w.status || '',
+      resp.physical_progress_15_days || '',
+      resp.delay_reason || '',
+      resp.required_action_officer || '',
+      resp.target_completion_date || '',
+      workPhotos.length ? workPhotos.join('\n') : 'नहीं',
+    ]]);
+  });
+}
+
+function readTable_(ss, name) {
+  const sheet = ss.getSheetByName(name);
+  if (!sheet) return [];
+  const values = sheet.getDataRange().getValues();
+  if (values.length < 2) return [];
+  const headers = values[0];
+  return values.slice(1).map((row) => {
+    const obj = {};
+    headers.forEach((h, i) => { obj[h] = row[i]; });
+    return obj;
+  });
+}
+
+function appendObj_(ss, name, obj) {
+  const sheet = ss.getSheetByName(name);
+  const headers = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0];
+  sheet.appendRow(headers.map((h) => (obj[h] !== undefined && obj[h] !== null ? obj[h] : '')));
+}
+
+function updateObjById_(ss, name, idCol, idVal, updates) {
+  const sheet = ss.getSheetByName(name);
+  const values = sheet.getDataRange().getValues();
+  const headers = values[0];
+  const idIdx = headers.indexOf(idCol);
+  for (let r = 1; r < values.length; r++) {
+    if (String(values[r][idIdx]) === String(idVal)) {
+      headers.forEach((h, c) => {
+        if (updates[h] !== undefined) sheet.getRange(r + 1, c + 1).setValue(updates[h]);
+      });
+      return true;
+    }
+  }
+  return false;
+}
+
+function getAuthUser_(ss, token) {
+  if (!token) return null;
+  const session = readTable_(ss, 'sessions').find((s) => s.token === token);
+  if (!session) return null;
+  return readTable_(ss, 'users').find((u) => u.id === session.user_id && (u.is_active === true || u.is_active === 'true')) || null;
+}
+
+function logActivity_(ss, user, action, entityType, entityId, details) {
+  appendObj_(ss, 'activity_logs', {
+    id: 'ACT-' + Date.now(),
+    user_id: user ? user.id : 'SYSTEM',
+    user_name: user ? user.name : 'System',
+    user_role: user ? user.role_id : 'district_admin',
+    action,
+    entity_type: entityType,
+    entity_id: entityId,
+    details,
+    created_at: new Date().toISOString(),
+  });
+}
+
+function handleLogin_(ss, payload) {
+  const email = String(payload.email || '').trim().toLowerCase();
+  const hash = sha256_(payload.password || '');
+  const user = readTable_(ss, 'users').find((u) => String(u.email).toLowerCase() === email);
+  if (!user || user.password_hash !== hash) return { ok: false, error: 'Invalid email or password' };
+  const token = Utilities.getUuid();
+  const now = new Date().toISOString();
+  appendObj_(ss, 'sessions', { token, user_id: user.id, created_at: now });
+  updateObjById_(ss, 'users', 'id', user.id, { last_login_at: now });
+  const safeUser = Object.assign({}, user);
+  delete safeUser.password_hash;
+  return { ok: true, data: { token, user: safeUser } };
+}
+
+function handleLogout_(ss, token) {
+  const sheet = ss.getSheetByName('sessions');
+  const values = sheet.getDataRange().getValues();
+  for (let r = values.length - 1; r >= 1; r--) {
+    if (values[r][0] === token) sheet.deleteRow(r + 1);
+  }
+  return { ok: true };
+}
+
+function handleBootstrap_(ss, user) {
+  const safeUser = Object.assign({}, user);
+  delete safeUser.password_hash;
+  return {
+    ok: true,
+    data: {
+      user: safeUser,
+      roles: readTable_(ss, 'roles'),
+      schemes: readTable_(ss, 'schemes').map((s) => Object.assign({}, s, { fields: JSON.parse(s.fields_json || '[]') })),
+      blocks: readTable_(ss, 'blocks'),
+      gram_panchayats: readTable_(ss, 'gram_panchayats'),
+      settings: { portal_name: 'Zila Panchayat Dantewada – Scheme-wise Data Collection & Work Progress Monitoring Portal' },
+    },
+  };
+}
+
+function handleListWorks_(ss, user, payload) {
+  let works = readTable_(ss, 'works').filter((w) => !(w.is_deleted === true || w.is_deleted === 'true'));
+  if (user.role_id === 'block_user' && user.block_id) works = works.filter((w) => w.block_id === user.block_id);
+  if (user.role_id === 'gp_user' && user.gram_panchayat_id) works = works.filter((w) => w.gram_panchayat_id === user.gram_panchayat_id);
+  if (payload.scheme_id) works = works.filter((w) => w.scheme_id === payload.scheme_id);
+  if (payload.block_id) works = works.filter((w) => w.block_id === payload.block_id);
+  if (payload.gram_panchayat_id) works = works.filter((w) => w.gram_panchayat_id === payload.gram_panchayat_id);
+  if (payload.status) works = works.filter((w) => w.status === payload.status);
+
+  const atts = readTable_(ss, 'attachments');
+  const prgs = readTable_(ss, 'progress_logs');
+  return {
+    ok: true,
+    data: works.map((w) => Object.assign({}, w, {
+      progress_percent: Number(w.progress_percent || 0),
+      responses: JSON.parse(w.responses_json || '{}'),
+      attachments: atts.filter((a) => a.work_id === w.id),
+      progress_logs: prgs.filter((p) => p.work_id === w.id).reverse(),
+    })),
+  };
+}
+
+function handleDashboardStats_(ss, user, schemeFilter) {
+  const works = handleListWorks_(ss, user, { scheme_id: schemeFilter }).data || [];
+  const schemes = readTable_(ss, 'schemes');
+  const blocks = readTable_(ss, 'blocks');
+  const gps = readTable_(ss, 'gram_panchayats');
+  const totalWorks = works.length;
+  const overallProgress = totalWorks ? Math.round(works.reduce((s, w) => s + Number(w.progress_percent || 0), 0) / totalWorks) : 0;
+
+  return {
+    ok: true,
+    data: {
+      totalSchemes: schemes.length,
+      totalBlocks: blocks.length,
+      totalGramPanchayats: gps.length,
+      totalWorks,
+      notStartedWorks: works.filter((w) => w.status === 'Not Started').length,
+      ongoingWorks: works.filter((w) => w.status === 'Ongoing').length,
+      completedWorks: works.filter((w) => w.status === 'Completed').length,
+      onHoldWorks: works.filter((w) => w.status === 'On Hold').length,
+      overallProgress,
+      byScheme: schemes.map((sch) => {
+        const sw = works.filter((w) => w.scheme_id === sch.id);
+        return { scheme_id: sch.id, name: sch.name, total: sw.length, ongoing: sw.filter((w) => w.status === 'Ongoing').length, completed: sw.filter((w) => w.status === 'Completed').length, avgProgress: sw.length ? Math.round(sw.reduce((a, b) => a + b.progress_percent, 0) / sw.length) : 0 };
+      }),
+      byBlock: blocks.map((b) => {
+        const bw = works.filter((w) => w.block_id === b.id);
+        return { block_id: b.id, name_en: b.name_en, total: bw.length, ongoing: bw.filter((w) => w.status === 'Ongoing').length, completed: bw.filter((w) => w.status === 'Completed').length, avgProgress: bw.length ? Math.round(bw.reduce((a, b) => a + b.progress_percent, 0) / bw.length) : 0 };
+      }),
+      byGP: [],
+      recentUpdates: readTable_(ss, 'progress_logs').reverse().slice(0, 8),
+      latestPhotos: readTable_(ss, 'attachments')
+        .filter((a) => String(a.file_type).indexOf('image/') === 0)
+        .reverse()
+        .slice(0, 8)
+        .map((a) => {
+          const w = works.find((x) => x.id === a.work_id);
+          return Object.assign({}, a, { work_title: w ? w.work_title : a.work_id });
+        }),
+    },
+  };
+}
+
+function handleSaveWork_(ss, user, payload) {
+  const now = new Date().toISOString();
+  const id = payload.id || 'ZP-DTW-' + payload.scheme_id.replace(/[^A-Z0-9]/g, '') + '-' + new Date().getFullYear() + '-' + ('0000' + (readTable_(ss, 'works').length + 1)).slice(-4);
+  if (!payload.id) {
+    const rec = {
+      id,
+      scheme_id: payload.scheme_id,
+      block_id: payload.block_id,
+      gram_panchayat_id: payload.gram_panchayat_id,
+      work_title: payload.work_title,
+      work_code: payload.work_code || id,
+      status: payload.status || 'Not Started',
+      progress_percent: Number(payload.progress_percent || 0),
+      responses_json: JSON.stringify(payload.responses || {}),
+      created_by: user.id,
+      created_by_name: user.name,
+      is_deleted: false,
+      created_at: now,
+      updated_at: now,
+    };
+    appendObj_(ss, 'works', rec);
+    appendObj_(ss, 'progress_logs', { id: 'PRG-' + Date.now(), work_id: id, status: rec.status, progress_percent: rec.progress_percent, remarks: payload.remarks || 'Initial registration', updated_by: user.name, updated_by_id: user.id, created_at: now });
+    logActivity_(ss, user, 'REGISTER_WORK', 'work', id, payload.work_title);
+    syncDataCollectionTab_(ss);
+    return { ok: true, data: Object.assign({}, rec, { responses: payload.responses || {}, attachments: [], progress_logs: [] }) };
+  }
+  updateObjById_(ss, 'works', 'id', id, { work_title: payload.work_title, status: payload.status, progress_percent: payload.progress_percent, responses_json: JSON.stringify(payload.responses || {}), updated_at: now });
+  syncDataCollectionTab_(ss);
+  return { ok: true, data: { id } };
+}
+
+function handleUpdateProgress_(ss, user, payload) {
+  const now = new Date().toISOString();
+  const pct = payload.status === 'Completed' ? 100 : Number(payload.progress_percent || 0);
+  updateObjById_(ss, 'works', 'id', payload.work_id, { status: payload.status, progress_percent: pct, updated_at: now });
+  appendObj_(ss, 'progress_logs', { id: 'PRG-' + Date.now(), work_id: payload.work_id, status: payload.status, progress_percent: pct, remarks: payload.remarks || '', updated_by: user.name, updated_by_id: user.id, created_at: now });
+  logActivity_(ss, user, 'UPDATE_PROGRESS', 'work', payload.work_id, payload.status);
+  syncDataCollectionTab_(ss);
+  const updatedList = handleListWorks_(ss, user, {}).data || [];
+  const updatedWork = updatedList.find((w) => w.id === payload.work_id) || { id: payload.work_id };
+  return { ok: true, data: updatedWork };
+}
+
+function handleUploadAttachment_(ss, user, payload) {
+  const props = PropertiesService.getScriptProperties();
+  let folderId = props.getProperty(DRIVE_FOLDER_PROP);
+  const rootFolder = folderId ? DriveApp.getFolderById(folderId) : DriveApp.createFolder('ZP_Dantewada_Work_Photos');
+  if (!folderId) {
+    props.setProperty(DRIVE_FOLDER_PROP, rootFolder.getId());
+    try { rootFolder.addEditor(OWNER_EMAIL); } catch (_) {}
+  }
+  const base64 = String(payload.base64_data || '').replace(/^data:[^;]+;base64,/, '');
+  const blob = Utilities.newBlob(Utilities.base64Decode(base64), payload.file_type, payload.file_name);
+  const file = rootFolder.createFile(blob);
+  file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+  const isImage = String(payload.file_type || '').indexOf('image/') === 0;
+  const publicUrl = isImage ? 'https://lh3.googleusercontent.com/d/' + file.getId() : file.getUrl();
+  const att = { id: 'ATT-' + Date.now(), work_id: payload.work_id, scheme_id: payload.scheme_id, file_name: payload.file_name, file_type: payload.file_type, file_size: blob.getBytes().length, url: publicUrl, drive_file_id: file.getId(), uploaded_by: user.name, uploaded_at: new Date().toISOString() };
+  appendObj_(ss, 'attachments', att);
+  syncDataCollectionTab_(ss);
+  return { ok: true, data: att };
+}
+
+function handleDeleteWork_(ss, user, payload) {
+  if (user.role_id !== 'district_admin') return { ok: false, error: 'Unauthorized' };
+  updateObjById_(ss, 'works', 'id', payload.id, { is_deleted: true, updated_at: new Date().toISOString() });
+  syncDataCollectionTab_(ss);
+  return { ok: true };
+}
+
+function handleSaveScheme_(ss, user, payload) {
+  if (user.role_id !== 'district_admin') return { ok: false, error: 'Unauthorized' };
+  updateObjById_(ss, 'schemes', 'id', payload.id, { name: payload.name, description: payload.description, color: payload.color, fields_json: JSON.stringify(payload.fields || []) });
+  return { ok: true };
+}
+
+function handleListUsers_(ss, user) {
+  if (user.role_id !== 'district_admin') return { ok: false, error: 'Unauthorized' };
+  return { ok: true, data: readTable_(ss, 'users').map((u) => { const c = Object.assign({}, u); delete c.password_hash; return c; }) };
+}
+
+function handleSaveUser_(ss, user, payload) {
+  if (user.role_id !== 'district_admin') return { ok: false, error: 'Unauthorized' };
+  if (payload.id) {
+    const upd = { name: payload.name, email: payload.email, role_id: payload.role_id, block_id: payload.block_id || '', gram_panchayat_id: payload.gram_panchayat_id || '', is_active: payload.is_active };
+    if (payload.password) upd.password_hash = sha256_(payload.password);
+    updateObjById_(ss, 'users', 'id', payload.id, upd);
+    return { ok: true };
+  }
+  const id = 'USR-' + Date.now();
+  appendObj_(ss, 'users', { id, name: payload.name, email: payload.email, password_hash: sha256_(payload.password), role_id: payload.role_id, block_id: payload.block_id || '', gram_panchayat_id: payload.gram_panchayat_id || '', is_active: true, created_at: new Date().toISOString(), last_login_at: '' });
+  return { ok: true, data: { id } };
+}
+
+function handleSaveBlock_(ss, user, payload) {
+  if (user.role_id !== 'district_admin') return { ok: false, error: 'Unauthorized' };
+  const b = { id: 'BLK-' + Date.now(), code: payload.code, name_en: payload.name_en, name_hi: payload.name_hi, is_active: true };
+  appendObj_(ss, 'blocks', b);
+  return { ok: true, data: b };
+}
+
+function handleSaveGP_(ss, user, payload) {
+  if (user.role_id !== 'district_admin') return { ok: false, error: 'Unauthorized' };
+  const gp = { id: 'GP-' + Date.now(), block_id: payload.block_id, name_en: payload.name_en, name_hi: payload.name_hi, lgd_code: payload.lgd_code || '', is_active: true };
+  appendObj_(ss, 'gram_panchayats', gp);
+  return { ok: true, data: gp };
+}
+
+function handleImportGPs_(ss, user, payload) {
+  if (user.role_id !== 'district_admin') return { ok: false, error: 'Unauthorized' };
+  (payload.rows || []).forEach((r, i) => appendObj_(ss, 'gram_panchayats', { id: 'GP-' + Date.now() + '-' + i, block_id: r.block_id, name_en: r.name_en, name_hi: r.name_hi || r.name_en, lgd_code: r.lgd_code || '', is_active: true }));
+  return { ok: true, data: { added: (payload.rows || []).length } };
+}
+
+function handleListLogs_(ss, user) {
+  if (user.role_id !== 'district_admin') return { ok: false, error: 'Unauthorized' };
+  return { ok: true, data: readTable_(ss, 'activity_logs').reverse().slice(0, 200) };
+}

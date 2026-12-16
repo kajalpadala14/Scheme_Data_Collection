@@ -1,0 +1,197 @@
+@import "tailwindcss";
+
+@layer base {
+  :root {
+    font-family: 'Inter', 'Noto Sans Devanagari', system-ui, -apple-system, sans-serif;
+    color-scheme: light;
+  }
+
+  body {
+    margin: 0;
+    background-color: #f8fafc;
+    color: #0f172a;
+  }
+
+  /* Accessible high-contrast focus indicator */
+  :where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+    outline: 3px solid #1d4ed8;
+    outline-offset: 2px;
+  }
+}
+
+/* Visually hidden utility keeping content in the accessibility tree */
+.visually-hidden:where(:not(:focus-within, :active)) {
+  position: absolute !important;
+  clip-path: inset(50%) !important;
+  overflow: hidden !important;
+  width: 1px !important;
+  height: 1px !important;
+  margin: -1px !important;
+  padding: 0 !important;
+  border: 0 !important;
+  white-space: nowrap !important;
+}
+
+/* Deferred form validation styling (:user-invalid / :user-valid with fallback) */
+.portal-input,
+.portal-select,
+.portal-textarea {
+  font: inherit;
+  font-size: max(1rem, 1em);
+  min-height: 44px;
+  border: 1px solid #64748b;
+  border-radius: 0.5rem;
+  padding: 0.5rem 0.75rem;
+  background-color: #ffffff;
+  color: #0f172a;
+  width: 100%;
+  transition: border-color 150ms ease, background-color 150ms ease;
+}
+
+@media (pointer: coarse) {
+  .portal-input,
+  .portal-select,
+  .portal-textarea {
+    min-height: 48px;
+  }
+}
+
+:is(.portal-input, .portal-select, .portal-textarea):is(:user-invalid, .user-invalid-fallback) {
+  border-color: #b91c1c;
+  background-color: #fef2f2;
+}
+
+:is(.portal-input, .portal-select, .portal-textarea):is(:user-valid, .user-valid-fallback) {
+  border-color: #15803d;
+}
+
+/* Native <dialog> scroll containment */
+dialog:modal {
+  overscroll-behavior: contain;
+  margin: auto;
+  border: 1px solid #cbd5e1;
+  border-radius: 0.75rem;
+  padding: 0;
+  max-width: min(92vw, 48rem);
+  width: 100%;
+  background: #ffffff;
+  box-shadow: 0 25px 50px -12px rgb(15 23 42 / 0.25);
+}
+
+dialog::backdrop {
+  background: rgb(15 23 42 / 0.55);
+  backdrop-filter: blur(2px);
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+
+/* Responsive Data Table with Container Queries & Sticky Headers */
+.table-wrapper {
+  overflow: auto;
+  max-inline-size: 100%;
+  max-block-size: min(620px, 75vh);
+  container-type: inline-size;
+  border: 1px solid #e2e8f0;
+  border-radius: 0.75rem;
+  background: #ffffff;
+}
+
+.portal-table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  text-align: left;
+  font-size: 0.875rem;
+}
+
+.portal-table thead {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 2;
+  background-color: #f1f5f9;
+}
+
+.portal-table thead th {
+  padding: 0.75rem 1rem;
+  font-weight: 600;
+  color: #334155;
+  border-bottom: 1px solid #cbd5e1;
+  white-space: nowrap;
+}
+
+.portal-table tbody th {
+  position: sticky;
+  inset-inline-start: 0;
+  z-index: 1;
+  background: #ffffff;
+  padding: 0.75rem 1rem;
+  font-weight: 600;
+  color: #0f172a;
+  border-bottom: 1px solid #e2e8f0;
+  white-space: nowrap;
+}
+
+.portal-table tbody td {
+  padding: 0.75rem 1rem;
+  color: #334155;
+  border-bottom: 1px solid #e2e8f0;
+  vertical-align: middle;
+}
+
+.portal-table tbody tr:hover td,
+.portal-table tbody tr:hover th {
+  background-color: #f8fafc;
+}
+
+@container (width < 600px) {
+  .portal-table.stack-mobile,
+  .portal-table.stack-mobile thead,
+  .portal-table.stack-mobile tbody,
+  .portal-table.stack-mobile tr,
+  .portal-table.stack-mobile th,
+  .portal-table.stack-mobile td {
+    display: block;
+  }
+
+  .portal-table.stack-mobile thead {
+    display: none;
+  }
+
+  .portal-table.stack-mobile tbody tr {
+    margin-block-end: 1rem;
+    border: 1px solid #cbd5e1;
+    border-radius: 0.5rem;
+    overflow: hidden;
+    background: #ffffff;
+  }
+
+  .portal-table.stack-mobile tbody th {
+    position: sticky;
+    inset-block-start: 0;
+    z-index: 2;
+    background: #f1f5f9;
+    border-bottom: 1px solid #cbd5e1;
+  }
+
+  .portal-table.stack-mobile tbody td {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.75rem;
+    border-bottom: 1px solid #f1f5f9;
+    text-align: right;
+  }
+
+  .portal-table.stack-mobile tbody td::before {
+    content: attr(data-label) ": ";
+    font-weight: 600;
+    color: #475569;
+    text-align: left;
+  }
+}
+
+@media print {
+  .no-print {
+    display: none !important;
+  }
+}
