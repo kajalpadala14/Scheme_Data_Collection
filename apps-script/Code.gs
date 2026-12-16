@@ -89,7 +89,7 @@ function ensureSheet_(ss, name, headers) {
 
 function initSchemaAndSeed_(ss) {
   const schemas = {
-    users: ['id', 'name', 'email', 'password_hash', 'role_id', 'block_id', 'gram_panchayat_id', 'is_active', 'created_at', 'last_login_at'],
+    users: ['id', 'name', 'user_id', 'password_hash', 'role_id', 'block_id', 'gram_panchayat_id', 'is_active', 'created_at', 'last_login_at'],
     roles: ['id', 'label_en', 'label_hi'],
     schemes: ['id', 'code', 'name', 'description', 'color', 'is_active', 'fields_json'],
     blocks: ['id', 'code', 'name_en', 'name_hi', 'is_active'],
@@ -133,9 +133,11 @@ function initSchemaAndSeed_(ss) {
   const userSheet = ss.getSheetByName('users');
   if (userSheet.getLastRow() < 2) {
     const now = new Date().toISOString();
-    userSheet.appendRow(['USR-001', 'District Administrator', 'district.admin@dantewada.gov.in', sha256_('Admin@123'), 'district_admin', '', '', true, now, '']);
-    userSheet.appendRow(['USR-002', 'Block Officer – Dantewada', 'block.dantewada@dantewada.gov.in', sha256_('Block@123'), 'block_user', 'BLK-DTW', '', true, now, '']);
-    userSheet.appendRow(['USR-003', 'GP Secretary – Chitalanka', 'gp.chitalanka@dantewada.gov.in', sha256_('Gp@123'), 'gp_user', 'BLK-DTW', 'GP-DTW-05', true, now, '']);
+    userSheet.appendRow(['USR-001', 'District Administrator', 'admin', sha256_('Admin@123'), 'district_admin', '', '', true, now, '']);
+    userSheet.appendRow(['USR-002', 'Block Officer – Dantewada', 'block_dantewada', sha256_('Dantewada@123'), 'block_user', 'BLK-DTW', '', true, now, '']);
+    userSheet.appendRow(['USR-003', 'Block Officer – Geedam', 'block_geedam', sha256_('Geedam@123'), 'block_user', 'BLK-GDM', '', true, now, '']);
+    userSheet.appendRow(['USR-004', 'Block Officer – Katekalyan', 'block_katekalyan', sha256_('Katekalyan@123'), 'block_user', 'BLK-KTK', '', true, now, '']);
+    userSheet.appendRow(['USR-005', 'Block Officer – Kuakonda', 'block_kuakonda', sha256_('Kuakonda@123'), 'block_user', 'BLK-KKD', '', true, now, '']);
   }
 }
 
@@ -235,10 +237,10 @@ function logActivity_(ss, user, action, entityType, entityId, details) {
 }
 
 function handleLogin_(ss, payload) {
-  const email = String(payload.email || '').trim().toLowerCase();
+  const userId = String(payload.user_id || '').trim().toLowerCase();
   const hash = sha256_(payload.password || '');
-  const user = readTable_(ss, 'users').find((u) => String(u.email).toLowerCase() === email);
-  if (!user || user.password_hash !== hash) return { ok: false, error: 'Invalid email or password' };
+  const user = readTable_(ss, 'users').find((u) => String(u.user_id || '').trim().toLowerCase() === userId);
+  if (!user || user.password_hash !== hash) return { ok: false, error: 'Invalid User ID or password' };
   const token = Utilities.getUuid();
   const now = new Date().toISOString();
   appendObj_(ss, 'sessions', { token, user_id: user.id, created_at: now });
@@ -421,13 +423,13 @@ function handleListUsers_(ss, user) {
 function handleSaveUser_(ss, user, payload) {
   if (user.role_id !== 'district_admin') return { ok: false, error: 'Unauthorized' };
   if (payload.id) {
-    const upd = { name: payload.name, email: payload.email, role_id: payload.role_id, block_id: payload.block_id || '', gram_panchayat_id: payload.gram_panchayat_id || '', is_active: payload.is_active };
+    const upd = { name: payload.name, user_id: payload.user_id, role_id: payload.role_id, block_id: payload.block_id || '', gram_panchayat_id: payload.gram_panchayat_id || '', is_active: payload.is_active };
     if (payload.password) upd.password_hash = sha256_(payload.password);
     updateObjById_(ss, 'users', 'id', payload.id, upd);
     return { ok: true };
   }
   const id = 'USR-' + Date.now();
-  appendObj_(ss, 'users', { id, name: payload.name, email: payload.email, password_hash: sha256_(payload.password), role_id: payload.role_id, block_id: payload.block_id || '', gram_panchayat_id: payload.gram_panchayat_id || '', is_active: true, created_at: new Date().toISOString(), last_login_at: '' });
+  appendObj_(ss, 'users', { id, name: payload.name, user_id: payload.user_id, password_hash: sha256_(payload.password), role_id: payload.role_id, block_id: payload.block_id || '', gram_panchayat_id: payload.gram_panchayat_id || '', is_active: true, created_at: new Date().toISOString(), last_login_at: '' });
   return { ok: true, data: { id } };
 }
 

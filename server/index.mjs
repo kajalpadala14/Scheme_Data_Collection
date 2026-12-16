@@ -222,12 +222,13 @@ app.post('/api/rpc', (req, res) => {
 
   try {
     if (action === 'login') {
-      const { email, password } = payload;
+      const { user_id, password } = payload;
+      const normalizedId = String(user_id || '').trim().toLowerCase();
       const user = db.users.find(
-        (u) => u.email.toLowerCase() === String(email || '').trim().toLowerCase()
+        (u) => String(u.user_id || '').trim().toLowerCase() === normalizedId
       );
       if (!user || user.password_hash !== hashPassword(password)) {
-        return res.status(401).json({ ok: false, error: 'Invalid email or password' });
+        return res.status(401).json({ ok: false, error: 'Invalid User ID or password' });
       }
       if (!user.is_active) {
         return res.status(403).json({ ok: false, error: 'User account is deactivated' });
@@ -532,31 +533,39 @@ app.post('/api/rpc', (req, res) => {
       if (user.role_id !== 'district_admin') {
         return res.status(403).json({ ok: false, error: 'Only District Administrator can manage users' });
       }
-      const { id, name, email, password, role_id, block_id, gram_panchayat_id, is_active } = payload;
+      const { id, name, user_id, password, role_id, block_id, gram_panchayat_id, is_active } = payload;
       if (id) {
         const u = db.users.find((x) => x.id === id);
         if (!u) return res.status(404).json({ ok: false, error: 'User not found' });
+        const nextUserId = user_id ? String(user_id).trim() : u.user_id;
+        if (
+          nextUserId &&
+          db.users.some((x) => x.id !== id && String(x.user_id || '').toLowerCase() === nextUserId.toLowerCase())
+        ) {
+          return res.status(400).json({ ok: false, error: 'User ID already exists' });
+        }
         u.name = name || u.name;
-        u.email = email || u.email;
+        u.user_id = nextUserId;
         u.role_id = role_id || u.role_id;
         u.block_id = block_id || null;
         u.gram_panchayat_id = gram_panchayat_id || null;
         if (typeof is_active === 'boolean') u.is_active = is_active;
         if (password) u.password_hash = hashPassword(password);
-        logActivity(db, user, 'UPDATE_USER', 'user', u.id, `Updated user ${u.email}`);
+        logActivity(db, user, 'UPDATE_USER', 'user', u.id, `Updated user ${u.user_id}`);
         saveDb(db);
         return res.json({ ok: true, data: sanitizeUser(u) });
       }
-      if (!name || !email || !password || !role_id) {
-        return res.status(400).json({ ok: false, error: 'Name, email, password, and role are required' });
+      const trimmedUserId = String(user_id || '').trim();
+      if (!name || !trimmedUserId || !password || !role_id) {
+        return res.status(400).json({ ok: false, error: 'Name, User ID, password, and role are required' });
       }
-      if (db.users.some((x) => x.email.toLowerCase() === email.toLowerCase())) {
-        return res.status(400).json({ ok: false, error: 'Email already exists' });
+      if (db.users.some((x) => String(x.user_id || '').toLowerCase() === trimmedUserId.toLowerCase())) {
+        return res.status(400).json({ ok: false, error: 'User ID already exists' });
       }
       const newUser = {
         id: `USR-${String(db.users.length + 1).padStart(3, '0')}`,
         name,
-        email,
+        user_id: trimmedUserId,
         password_hash: hashPassword(password),
         role_id,
         block_id: block_id || null,
@@ -566,7 +575,7 @@ app.post('/api/rpc', (req, res) => {
         last_login_at: null,
       };
       db.users.push(newUser);
-      logActivity(db, user, 'CREATE_USER', 'user', newUser.id, `Created user ${newUser.email}`);
+      logActivity(db, user, 'CREATE_USER', 'user', newUser.id, `Created user ${newUser.user_id}`);
       saveDb(db);
       return res.json({ ok: true, data: sanitizeUser(newUser) });
     }

@@ -14,7 +14,7 @@ export function UsersPage() {
 
   const [editId, setEditId] = useState<string | null>(null);
   const [name, setName] = useState('');
-  const [email, setEmail] = useState('');
+  const [userId, setUserId] = useState('');
   const [password, setPassword] = useState('');
   const [roleId, setRoleId] = useState<RoleId>('gp_user');
   const [blockId, setBlockId] = useState<string>('');
@@ -38,9 +38,9 @@ export function UsersPage() {
   const openNew = () => {
     setEditId(null);
     setName('');
-    setEmail('');
+    setUserId('');
     setPassword('');
-    setRoleId('gp_user');
+    setRoleId('block_user');
     setBlockId(blocks[0]?.id || '');
     setGpId('');
     setModalOpen(true);
@@ -49,7 +49,7 @@ export function UsersPage() {
   const openEdit = (u: User) => {
     setEditId(u.id);
     setName(u.name);
-    setEmail(u.email);
+    setUserId(u.user_id);
     setPassword('');
     setRoleId(u.role_id);
     setBlockId(u.block_id || '');
@@ -64,7 +64,7 @@ export function UsersPage() {
       await rpc('saveUser', {
         id: editId,
         name,
-        email,
+        user_id: userId,
         password: password || undefined,
         role_id: roleId,
         block_id: roleId === 'district_admin' ? null : blockId || null,
@@ -121,7 +121,7 @@ export function UsersPage() {
               <tr>
                 <th>ID</th>
                 <th>Name</th>
-                <th>Email</th>
+                <th>User ID</th>
                 <th>Role</th>
                 <th>Block / GP</th>
                 <th>Status</th>
@@ -137,7 +137,7 @@ export function UsersPage() {
                   <tr key={u.id}>
                     <th>{u.id}</th>
                     <td data-label="Name">{u.name}</td>
-                    <td data-label="Email">{u.email}</td>
+                    <td data-label="User ID">{u.user_id}</td>
                     <td data-label="Role">{lang === 'hi' ? r?.label_hi : r?.label_en}</td>
                     <td data-label="Block / GP">
                       {u.role_id === 'district_admin'
@@ -207,15 +207,15 @@ export function UsersPage() {
             />
           </div>
           <div>
-            <label htmlFor="u-email" className="block text-sm font-semibold text-slate-700 mb-1">
-              Official Email *
+            <label htmlFor="u-userid" className="block text-sm font-semibold text-slate-700 mb-1">
+              User ID *
             </label>
             <input
-              id="u-email"
-              type="email"
+              id="u-userid"
+              type="text"
               required
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
+              value={userId}
+              onChange={(e) => setUserId(e.target.value)}
               className="portal-input"
             />
           </div>

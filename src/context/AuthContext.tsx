@@ -24,7 +24,7 @@ interface AuthContextValue {
   blocks: Block[];
   gramPanchayats: GramPanchayat[];
   settings: Record<string, string>;
-  login: (email: string, password: string) => Promise<void>;
+  login: (userId: string, password: string) => Promise<void>;
   logout: () => Promise<void>;
   refreshBootstrap: () => Promise<void>;
   hasRole: (...allowed: RoleId[]) => boolean;
@@ -81,8 +81,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     refreshBootstrap();
   }, [refreshBootstrap]);
 
-  const login = async (email: string, password: string) => {
-    const data = await rpc<{ token: string; user: User }>('login', { email, password });
+  const login = async (userId: string, password: string) => {
+    const data = await rpc<{ token: string; user: User }>('login', { user_id: userId, password });
     if (!data?.token) {
       throw new Error('Invalid response from Apps Script backend (missing session token).');
     }

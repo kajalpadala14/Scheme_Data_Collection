@@ -640,20 +640,20 @@
     {
       "id": "USR-001",
       "name": "District Administrator",
-      "email": "district.admin@dantewada.gov.in",
+      "user_id": "admin",
       "password_hash": "e86f78a8a3caf0b60d8e74e5942aa6d86dc150cd3c03338aef25b7d2d7e3acc7",
       "role_id": "district_admin",
       "block_id": null,
       "gram_panchayat_id": null,
       "is_active": true,
       "created_at": "2026-12-01T09:00:00.000Z",
-      "last_login_at": "2026-12-16T06:10:52.088Z"
+      "last_login_at": null
     },
     {
       "id": "USR-002",
       "name": "Block Officer – Dantewada",
-      "email": "block.dantewada@dantewada.gov.in",
-      "password_hash": "49e1fcb09ac72c5d1a68ef74b1ff75d3834d24da4e751b8899831e63d0b2c7b6",
+      "user_id": "block_dantewada",
+      "password_hash": "16c657d51aca54e361478a409ae83744c68746e895bc5b2f3f6262722f525c52",
       "role_id": "block_user",
       "block_id": "BLK-DTW",
       "gram_panchayat_id": null,
@@ -663,12 +663,36 @@
     },
     {
       "id": "USR-003",
-      "name": "GP Secretary – Chitalanka",
-      "email": "gp.chitalanka@dantewada.gov.in",
-      "password_hash": "84a8ac257d1827c209f4413abb10c8a6e90d8c022d3fb60ce7898a457d6da91a",
-      "role_id": "gp_user",
-      "block_id": "BLK-DTW",
-      "gram_panchayat_id": "GP-DTW-01",
+      "name": "Block Officer – Geedam",
+      "user_id": "block_geedam",
+      "password_hash": "8e7247f02de56f5d0c08a4445c342f561092cee841aca2300d9666f12fed9376",
+      "role_id": "block_user",
+      "block_id": "BLK-GDM",
+      "gram_panchayat_id": null,
+      "is_active": true,
+      "created_at": "2026-12-01T09:00:00.000Z",
+      "last_login_at": null
+    },
+    {
+      "id": "USR-004",
+      "name": "Block Officer – Katekalyan",
+      "user_id": "block_katekalyan",
+      "password_hash": "5fd74e16055f68f5ddd480f1d40ac1e3fc0b88e3a12e4dbed046bc4aa9e2233b",
+      "role_id": "block_user",
+      "block_id": "BLK-KTK",
+      "gram_panchayat_id": null,
+      "is_active": true,
+      "created_at": "2026-12-01T09:00:00.000Z",
+      "last_login_at": null
+    },
+    {
+      "id": "USR-005",
+      "name": "Block Officer – Kuakonda",
+      "user_id": "block_kuakonda",
+      "password_hash": "fe285cf91a45f9404d10900dcb557ff06efc2605b15d7a716d8438980df00855",
+      "role_id": "block_user",
+      "block_id": "BLK-KKD",
+      "gram_panchayat_id": null,
       "is_active": true,
       "created_at": "2026-12-01T09:00:00.000Z",
       "last_login_at": null
@@ -678,24 +702,7 @@
   "attachments": [],
   "progress_logs": [],
   "activity_logs": [],
-  "sessions": {
-    "6f067dd2caa0946655b80ae29855067e49064f8946a7080a": {
-      "user_id": "USR-001",
-      "created_at": "2026-12-15T08:20:34.260Z"
-    },
-    "55a6f5975cafefe216a633cb7f7c45df78a0bcfed973ebab": {
-      "user_id": "USR-001",
-      "created_at": "2026-12-15T08:20:53.228Z"
-    },
-    "c345ff6ad8bbb9d9c349d7f79f52ae8a9dd0f2a5740ca412": {
-      "user_id": "USR-001",
-      "created_at": "2026-12-16T05:16:10.453Z"
-    },
-    "9bc68dcaaf88c4b5696868b42a8bea35b1fd3299c8a06662": {
-      "user_id": "USR-001",
-      "created_at": "2026-12-16T06:10:52.088Z"
-    }
-  },
+  "sessions": {},
   "settings": {
     "portal_name": "Zila Panchayat Dantewada – Scheme-wise Data Collection & Work Progress Monitoring Portal",
     "district_name": "Dakshin Bastar Dantewada",

@@ -20,7 +20,7 @@ export interface Role {
 export interface User {
   id: string;
   name: string;
-  email: string;
+  user_id: string;
   role_id: RoleId;
   block_id: string | null;
   gram_panchayat_id: string | null;

@@ -1,16 +1,18 @@
 import React, { useState } from 'react';
-import { Building2, Eye, EyeOff, Globe, Lock, Mail, ShieldCheck } from 'lucide-react';
+import { Building2, Eye, EyeOff, Globe, Lock, ShieldCheck, User } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 
 const QUICK_ACCOUNTS = [
-  { label: 'District Admin', email: 'district.admin@dantewada.gov.in', pass: 'Admin@123' },
-  { label: 'Block User (Dantewada)', email: 'block.dantewada@dantewada.gov.in', pass: 'Block@123' },
-  { label: 'GP User (Chitalanka)', email: 'gp.chitalanka@dantewada.gov.in', pass: 'Gp@123' },
+  { label: 'District Admin', userId: 'admin', pass: 'Admin@123' },
+  { label: 'Dantewada Block', userId: 'block_dantewada', pass: 'Dantewada@123' },
+  { label: 'Geedam Block', userId: 'block_geedam', pass: 'Geedam@123' },
+  { label: 'Katekalyan Block', userId: 'block_katekalyan', pass: 'Katekalyan@123' },
+  { label: 'Kuakonda Block', userId: 'block_kuakonda', pass: 'Kuakonda@123' },
 ];
 
 export function LoginPage() {
   const { login, lang, setLang, t } = useAuth();
-  const [email, setEmail] = useState('');
+  const [userId, setUserId] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
@@ -21,7 +23,7 @@ export function LoginPage() {
     setError('');
     setSubmitting(true);
     try {
-      await login(email, password);
+      await login(userId, password);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Login failed');
     } finally {
@@ -74,23 +76,23 @@ export function LoginPage() {
             )}
 
             <div>
-              <label htmlFor="login-email" className="block text-sm font-semibold text-slate-700 mb-1.5">
-                {t('email')} <span aria-hidden="true" className="text-red-600">*</span>
+              <label htmlFor="login-userid" className="block text-sm font-semibold text-slate-700 mb-1.5">
+                {t('userId')} <span aria-hidden="true" className="text-red-600">*</span>
               </label>
               <div className="relative">
-                <Mail className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden="true" />
+                <User className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden="true" />
                 <input
-                  id="login-email"
-                  name="email"
-                  type="email"
+                  id="login-userid"
+                  name="user_id"
+                  type="text"
                   required
                   autoComplete="username"
                   autoCorrect="off"
                   autoCapitalize="none"
                   spellCheck={false}
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder="name@dantewada.gov.in"
+                  value={userId}
+                  onChange={(e) => setUserId(e.target.value)}
+                  placeholder="admin / block_dantewada"
                   className="portal-input !pl-10"
                 />
               </div>
@@ -135,15 +137,15 @@ export function LoginPage() {
 
             <div className="pt-4 border-t border-slate-200">
               <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">
-                Role Quick-Fill (District / Block / GP)
+                Quick-Fill (1 Admin &amp; 4 Block IDs)
               </p>
               <div className="flex flex-wrap gap-1.5">
                 {QUICK_ACCOUNTS.map((acc) => (
                   <button
-                    key={acc.email}
+                    key={acc.userId}
                     type="button"
                     onClick={() => {
-                      setEmail(acc.email);
+                      setUserId(acc.userId);
                       setPassword(acc.pass);
                     }}
                     className="text-xs px-2.5 py-1 rounded-md bg-slate-100 hover:bg-blue-50 text-slate-700 hover:text-blue-800 border border-slate-200 transition-colors cursor-pointer"
