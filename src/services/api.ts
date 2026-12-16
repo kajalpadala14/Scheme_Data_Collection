@@ -1,4 +1,10 @@
 const TOKEN_KEY = 'zp_dantewada_token';
+export const SESSION_EXPIRED_EVENT = 'zp:session-expired';
+
+export function isSessionExpiredError(message: string): boolean {
+  const lower = message.toLowerCase();
+  return lower.includes('session expired') || lower.includes('session invalid');
+}
 
 export function getToken(): string | null {
   return localStorage.getItem(TOKEN_KEY);
@@ -42,7 +48,20 @@ export async function rpc<T = unknown>(
 
   const json = await res.json();
   if (!json.ok) {
-    throw new Error(json.error || `Request failed (${action})`);
+    const errorMessage = json.error || `Request failed (${action})`;
+    if (
+      action !== 'login' &&
+      action !== 'logout' &&
+      (res.status === 401 || isSessionExpiredError(errorMessage))
+    ) {
+      setToken(null);
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(
+          new CustomEvent(SESSION_EXPIRED_EVENT, { detail: errorMessage })
+        );
+      }
+    }
+    throw new Error(errorMessage);
   }
   return json.data as T;
 }

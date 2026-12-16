@@ -11,7 +11,7 @@ const QUICK_ACCOUNTS = [
 ];
 
 export function LoginPage() {
-  const { login, lang, setLang, t } = useAuth();
+  const { login, lang, setLang, t, sessionError, clearSessionError } = useAuth();
   const [userId, setUserId] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
@@ -20,6 +20,7 @@ export function LoginPage() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
+    clearSessionError();
     setSubmitting(true);
     try {
       await login(userId, password);
@@ -68,9 +69,9 @@ export function LoginPage() {
           </div>
 
           <form onSubmit={handleSubmit} method="POST" className="p-6 space-y-5">
-            {error && (
+            {(error || sessionError) && (
               <div role="alert" className="p-3 rounded-lg bg-red-50 border border-red-300 text-red-800 text-sm font-medium">
-                {error}
+                {error || sessionError}
               </div>
             )}
 

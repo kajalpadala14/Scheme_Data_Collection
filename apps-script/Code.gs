@@ -239,11 +239,22 @@ function updateObjById_(ss, name, idCol, idVal, updates) {
   return false;
 }
 
+function isActiveFlag_(val) {
+  return val === true || String(val || '').trim().toLowerCase() === 'true';
+}
+
 function getAuthUser_(ss, token) {
   if (!token) return null;
-  const session = readTable_(ss, 'sessions').find((s) => s.token === token);
+  const normalizedToken = String(token).trim();
+  const session = readTable_(ss, 'sessions').find(
+    (s) => String(s.token || '').trim() === normalizedToken
+  );
   if (!session) return null;
-  return readTable_(ss, 'users').find((u) => u.id === session.user_id && (u.is_active === true || u.is_active === 'true')) || null;
+  return (
+    readTable_(ss, 'users').find(
+      (u) => String(u.id) === String(session.user_id) && isActiveFlag_(u.is_active)
+    ) || null
+  );
 }
 
 function logActivity_(ss, user, action, entityType, entityId, details) {
@@ -265,6 +276,8 @@ function handleLogin_(ss, payload) {
   const hash = sha256_(payload.password || '');
   const user = readTable_(ss, 'users').find((u) => String(u.user_id || '').trim().toLowerCase() === userId);
   if (!user || user.password_hash !== hash) return { ok: false, error: 'Invalid User ID or password' };
+  if (!isActiveFlag_(user.is_active)) return { ok: false, error: 'User account is deactivated' };
+  ensureSheet_(ss, 'sessions', ['token', 'user_id', 'created_at']);
   const token = Utilities.getUuid();
   const now = new Date().toISOString();
   appendObj_(ss, 'sessions', { token, user_id: user.id, created_at: now });

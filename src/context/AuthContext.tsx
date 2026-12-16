@@ -1,5 +1,5 @@
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
-import { getToken, rpc, setToken } from '../services/api';
+import { getToken, rpc, SESSION_EXPIRED_EVENT, setToken } from '../services/api';
 import { TRANSLATIONS, type Language } from '../i18n/translations';
 import { DANTEWADA_BLOCKS, DANTEWADA_GRAM_PANCHAYATS, DANTEWADA_SCHEMES } from '../data/dantewadaMasterData';
 import type { Block, GramPanchayat, Role, RoleId, Scheme, User } from '../types/portal';
@@ -24,6 +24,8 @@ interface AuthContextValue {
   blocks: Block[];
   gramPanchayats: GramPanchayat[];
   settings: Record<string, string>;
+  sessionError: string;
+  clearSessionError: () => void;
   login: (userId: string, password: string) => Promise<void>;
   logout: () => Promise<void>;
   refreshBootstrap: () => Promise<void>;
@@ -63,6 +65,20 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [blocks, setBlocks] = useState<Block[]>([]);
   const [gramPanchayats, setGramPanchayats] = useState<GramPanchayat[]>([]);
   const [settings, setSettings] = useState<Record<string, string>>({});
+  const [sessionError, setSessionError] = useState('');
+
+  const clearSessionError = useCallback(() => setSessionError(''), []);
+
+  const clearAuthState = useCallback(() => {
+    setToken(null);
+    writeCachedBootstrap(null);
+    try {
+      sessionStorage.clear();
+    } catch {
+      // ignore
+    }
+    setUser(null);
+  }, []);
 
   const applyBootstrap = useCallback((data: BootstrapData) => {
     setUser(data.user);
@@ -103,19 +119,29 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       const data = await rpc<BootstrapData>('getBootstrap');
       applyBootstrap(data);
     } catch {
-      setToken(null);
-      writeCachedBootstrap(null);
-      setUser(null);
+      clearAuthState();
     } finally {
       setLoading(false);
     }
-  }, [applyBootstrap]);
+  }, [applyBootstrap, clearAuthState]);
 
   useEffect(() => {
     refreshBootstrap();
   }, [refreshBootstrap]);
 
+  useEffect(() => {
+    const handleSessionExpired = (event: Event) => {
+      const detail = (event as CustomEvent<string>).detail;
+      clearAuthState();
+      setSessionError(detail || 'Session expired or invalid. Please log in again.');
+      setLoading(false);
+    };
+    window.addEventListener(SESSION_EXPIRED_EVENT, handleSessionExpired);
+    return () => window.removeEventListener(SESSION_EXPIRED_EVENT, handleSessionExpired);
+  }, [clearAuthState]);
+
   const login = async (userId: string, password: string) => {
+    setSessionError('');
     const data = await rpc<{ token: string; user: User; bootstrap?: BootstrapData }>('login', { user_id: userId, password });
     if (!data?.token) {
       throw new Error('Invalid response from Apps Script backend (missing session token).');
@@ -148,14 +174,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     } catch {
       // ignore
     }
-    setToken(null);
-    writeCachedBootstrap(null);
-    try {
-      sessionStorage.clear();
-    } catch {
-      // ignore
-    }
-    setUser(null);
+    setSessionError('');
+    clearAuthState();
   };
 
   const t = useCallback(
@@ -181,6 +201,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         blocks,
         gramPanchayats,
         settings,
+        sessionError,
+        clearSessionError,
         login,
         logout,
         refreshBootstrap,
