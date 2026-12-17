@@ -25,7 +25,7 @@ export type NavRoute =
   | { page: 'data-entry'; schemeId?: string; editId?: string }
   | { page: 'block-monitoring'; blockId?: string }
   | { page: 'gp-monitoring'; gpId?: string }
-  | { page: 'work-progress'; schemeId?: string; statusFilter?: string }
+  | { page: 'work-progress'; schemeId?: string; gpId?: string; statusFilter?: string }
   | { page: 'reports' }
   | { page: 'users' }
   | { page: 'settings' };

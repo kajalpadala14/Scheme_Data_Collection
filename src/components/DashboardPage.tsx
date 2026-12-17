@@ -22,9 +22,11 @@ import {
   PauseCircle,
   Search,
   TrendingUp,
+  X,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { rpc } from '../services/api';
+import type { ExtendedGramPanchayat } from '../data/dantewadaMasterData';
 import type { DistrictDashboardStats, WorkItem } from '../types/portal';
 import type { NavRoute } from './PortalLayout';
 
@@ -43,9 +45,11 @@ export function DashboardPage({ schemeId, onNavigate }: DashboardPageProps) {
   const { schemes, blocks, gramPanchayats, lang } = useAuth();
   const [stats, setStats] = useState<DistrictDashboardStats | null>(null);
   const [schemeWorks, setSchemeWorks] = useState<WorkItem[]>([]);
+  const [allWorks, setAllWorks] = useState<WorkItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [gpSearch, setGpSearch] = useState('');
+  const [villageQuery, setVillageQuery] = useState('');
 
   useEffect(() => {
     let active = true;
@@ -54,10 +58,11 @@ export function DashboardPage({ schemeId, onNavigate }: DashboardPageProps) {
     try {
       const raw = sessionStorage.getItem(cacheKey);
       if (raw) {
-        const parsed = JSON.parse(raw) as { stats: DistrictDashboardStats; works: WorkItem[] };
+        const parsed = JSON.parse(raw) as { stats: DistrictDashboardStats; works: WorkItem[]; allWorks?: WorkItem[] };
         if (parsed?.stats) {
           setStats(parsed.stats);
           setSchemeWorks(parsed.works || []);
+          setAllWorks(parsed.allWorks || parsed.works || []);
           setLoading(false);
           hasCached = true;
         }
@@ -104,8 +109,12 @@ export function DashboardPage({ schemeId, onNavigate }: DashboardPageProps) {
           const visibleWorks = schemeId ? wList : [];
           setStats(enrichedStats);
           setSchemeWorks(visibleWorks);
+          setAllWorks(wList);
           try {
-            sessionStorage.setItem(cacheKey, JSON.stringify({ stats: enrichedStats, works: visibleWorks }));
+            sessionStorage.setItem(
+              cacheKey,
+              JSON.stringify({ stats: enrichedStats, works: visibleWorks, allWorks: wList })
+            );
           } catch {
             // ignore quota
           }
@@ -123,6 +132,30 @@ export function DashboardPage({ schemeId, onNavigate }: DashboardPageProps) {
   }, [schemeId]);
 
   const activeScheme = schemeId ? schemes.find((s) => s.id === schemeId) : null;
+
+  const gpLookup = useMemo(
+    () => new Map(gramPanchayats.map((g) => [g.id, g as ExtendedGramPanchayat])),
+    [gramPanchayats]
+  );
+  const schemeLookup = useMemo(() => new Map(schemes.map((s) => [s.id, s])), [schemes]);
+  const blockLookup = useMemo(() => new Map(blocks.map((b) => [b.id, b])), [blocks]);
+
+  const villageSearchResults = useMemo(() => {
+    const q = villageQuery.trim().toLowerCase();
+    if (!q) return [];
+    return allWorks.filter((w) => {
+      const gp = gpLookup.get(w.gram_panchayat_id);
+      const gpHit =
+        gp &&
+        (gp.name_hi.toLowerCase().includes(q) ||
+          gp.name_en.toLowerCase().includes(q) ||
+          (gp.villages || []).some((v) => v.name_hi.toLowerCase().includes(q)));
+      const respVillage = String(w.responses?.village_name || '').toLowerCase();
+      const respSite = String(w.responses?.work_site || '').toLowerCase();
+      const title = (w.work_title || '').toLowerCase();
+      return Boolean(gpHit) || respVillage.includes(q) || respSite.includes(q) || title.includes(q);
+    });
+  }, [villageQuery, allWorks, gpLookup]);
 
   const gpProgressList = useMemo(() => {
     const q = gpSearch.trim().toLowerCase();
@@ -239,6 +272,130 @@ export function DashboardPage({ schemeId, onNavigate }: DashboardPageProps) {
             {lang === 'hi' ? 'नया कार्य दर्ज करें' : 'Register New Work'}
           </button>
         </div>
+      </div>
+
+      {/* Quick Village / GP Work Search (Field Visit Mode) */}
+      <div className="bg-white p-3.5 sm:p-4 rounded-xl border-2 border-blue-200 shadow-xs space-y-3">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <MapPin className="w-4 h-4 text-blue-700 shrink-0" />
+            <h3 className="text-sm font-bold text-slate-900">
+              {lang === 'hi'
+                ? 'गाँव / ग्राम पंचायत के कार्य खोजें'
+                : 'Quick Village / Gram Panchayat Work Search'}
+            </h3>
+          </div>
+          {villageQuery.trim() && (
+            <span className="text-xs font-bold px-2.5 py-0.5 rounded-full bg-blue-100 text-blue-800 shrink-0">
+              {villageSearchResults.length} {villageSearchResults.length === 1 ? 'Work' : 'Works'}
+            </span>
+          )}
+        </div>
+
+        <div className="relative">
+          <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+          <input
+            type="search"
+            value={villageQuery}
+            onChange={(e) => setVillageQuery(e.target.value)}
+            placeholder={
+              lang === 'hi'
+                ? 'गाँव या ग्राम पंचायत का नाम लिखें (जैसे: हिरोली, पालनार, धुरली)...'
+                : 'Type village or Gram Panchayat name (e.g. हिरोली, पालनार, धुरली)...'
+            }
+            className="portal-input !pl-9 !pr-9 text-sm"
+          />
+          {villageQuery && (
+            <button
+              type="button"
+              onClick={() => setVillageQuery('')}
+              aria-label="Clear village search"
+              className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-slate-400 hover:text-slate-700 cursor-pointer"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          )}
+        </div>
+
+        {villageQuery.trim() && (
+          <div className="space-y-2.5">
+            <div className="flex flex-wrap gap-2 text-xs">
+              <span className="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-800 font-semibold">
+                कुल कार्य: {villageSearchResults.length}
+              </span>
+              <span className="px-2.5 py-1 rounded-lg bg-blue-50 text-blue-800 font-semibold">
+                प्रगतिरत (Ongoing): {villageSearchResults.filter((w) => w.status === 'Ongoing').length}
+              </span>
+              <span className="px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-800 font-semibold">
+                पूर्ण (Completed): {villageSearchResults.filter((w) => w.status === 'Completed').length}
+              </span>
+              <span className="px-2.5 py-1 rounded-lg bg-amber-50 text-amber-800 font-semibold">
+                अप्रारंभ/रुके: {villageSearchResults.filter((w) => w.status === 'Not Started' || w.status === 'On Hold').length}
+              </span>
+            </div>
+
+            {villageSearchResults.length === 0 ? (
+              <p className="text-xs text-slate-500 py-2">
+                "{villageQuery}" के लिए कोई कार्य नहीं मिला।
+              </p>
+            ) : (
+              <div className="max-h-80 overflow-y-auto space-y-2 pr-1">
+                {villageSearchResults.map((w) => {
+                  const sch = schemeLookup.get(w.scheme_id);
+                  const blk = blockLookup.get(w.block_id);
+                  const gp = gpLookup.get(w.gram_panchayat_id);
+                  const statusCls =
+                    w.status === 'Completed'
+                      ? 'bg-emerald-100 text-emerald-800'
+                      : w.status === 'Ongoing'
+                      ? 'bg-blue-100 text-blue-800'
+                      : w.status === 'On Hold'
+                      ? 'bg-amber-100 text-amber-800'
+                      : 'bg-slate-100 text-slate-700';
+                  return (
+                    <div
+                      key={w.id}
+                      className="p-3 rounded-lg border border-slate-200 bg-slate-50/70 flex flex-col sm:flex-row sm:items-center justify-between gap-2"
+                    >
+                      <div className="min-w-0 space-y-1">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="text-[11px] font-bold px-2 py-0.5 rounded bg-white border border-slate-200 text-slate-700">
+                            {sch?.name || w.scheme_id}
+                          </span>
+                          <span className={`text-[11px] font-semibold px-2 py-0.5 rounded-full ${statusCls}`}>
+                            {w.status} ({w.progress_percent}%)
+                          </span>
+                        </div>
+                        <p className="text-sm font-bold text-slate-900 break-words">
+                          {w.work_title}
+                        </p>
+                        <p className="text-[11px] text-slate-500">
+                          {blk?.name_en || w.block_id} • {gp?.name_hi || w.gram_panchayat_id}
+                          {w.responses?.admin_sanction_no_date
+                            ? ` • स्वीकृति: ${String(w.responses.admin_sanction_no_date)}`
+                            : ''}
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          onNavigate({
+                            page: 'work-progress',
+                            schemeId: w.scheme_id,
+                            gpId: w.gram_panchayat_id,
+                          })
+                        }
+                        className="shrink-0 self-start sm:self-center px-3 py-1.5 rounded-lg bg-blue-700 hover:bg-blue-800 text-white text-xs font-semibold cursor-pointer"
+                      >
+                        View / Edit →
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        )}
       </div>
 
       {/* 5 Clean KPI Cards */}
@@ -437,12 +594,23 @@ export function DashboardPage({ schemeId, onNavigate }: DashboardPageProps) {
           </div>
           <div className="max-h-72 overflow-y-auto divide-y divide-slate-100 pr-1">
             {gpProgressList.map((gp) => (
-              <div key={gp.gram_panchayat_id} className="py-2.5 flex items-center justify-between gap-3 text-sm">
+              <button
+                key={gp.gram_panchayat_id}
+                type="button"
+                onClick={() =>
+                  onNavigate({
+                    page: 'work-progress',
+                    schemeId,
+                    gpId: gp.gram_panchayat_id,
+                  })
+                }
+                className="w-full py-2.5 px-2 rounded-lg flex items-center justify-between gap-3 text-sm text-left hover:bg-blue-50/70 transition-colors cursor-pointer"
+              >
                 <span className="font-semibold text-slate-800 truncate">{gp.name}</span>
-                <span className="text-xs font-semibold text-slate-600 shrink-0">
-                  {gp.total} works
+                <span className="text-xs font-semibold text-blue-700 shrink-0">
+                  {gp.total} works →
                 </span>
-              </div>
+              </button>
             ))}
           </div>
         </div>

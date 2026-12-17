@@ -137,7 +137,9 @@ function PortalShell() {
       case 'work-progress':
         return (
           <WorkProgressPage
+            key={`${route.schemeId || ''}-${route.gpId || ''}-${route.statusFilter || ''}`}
             initialSchemeId={route.schemeId}
+            initialGpId={route.gpId}
             initialStatus={route.statusFilter}
           />
         );
