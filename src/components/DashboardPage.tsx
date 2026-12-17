@@ -25,6 +25,7 @@ import {
   X,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import { MONITORING_EVALUATION_PARAMETERS } from '../data/dantewadaMasterData';
 import { rpc } from '../services/api';
 import type { ExtendedGramPanchayat } from '../data/dantewadaMasterData';
 import type { DistrictDashboardStats, WorkItem } from '../types/portal';
@@ -375,6 +376,22 @@ export function DashboardPage({ schemeId, onNavigate }: DashboardPageProps) {
                             ? ` • स्वीकृति: ${String(w.responses.admin_sanction_no_date)}`
                             : ''}
                         </p>
+                        {MONITORING_EVALUATION_PARAMETERS.some((p) => String(w.responses?.[p.key] ?? '').trim()) && (
+                          <div className="flex flex-wrap gap-1.5 pt-0.5">
+                            {MONITORING_EVALUATION_PARAMETERS.map((p) => {
+                              const val = String(w.responses?.[p.key] ?? '').trim();
+                              if (!val) return null;
+                              return (
+                                <span
+                                  key={p.key}
+                                  className="inline-flex items-center gap-1 text-[11px] px-2 py-0.5 rounded bg-white border border-slate-200 text-slate-700"
+                                >
+                                  <span className="font-semibold">{p.label_hi}:</span> {val}
+                                </span>
+                              );
+                            })}
+                          </div>
+                        )}
                       </div>
                       <button
                         type="button"

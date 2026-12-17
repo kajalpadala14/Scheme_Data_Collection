@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { FileSpreadsheet, FileText } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import { MONITORING_EVALUATION_PARAMETERS } from '../data/dantewadaMasterData';
 import { rpc } from '../services/api';
 import { exportWorksToExcel, exportWorksToPdf } from '../utils/exportUtils';
 import type { WorkItem } from '../types/portal';
@@ -162,6 +163,18 @@ export function GpMonitoringPage() {
                     <div className="h-full bg-blue-600" style={{ width: `${w.progress_percent}%` }} />
                   </div>
                 </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-2 border-t border-slate-100 text-xs">
+                {MONITORING_EVALUATION_PARAMETERS.map((param) => {
+                  const val = String(w.responses?.[param.key] ?? '').trim();
+                  return (
+                    <div key={param.key} className="bg-slate-50 rounded-lg px-2.5 py-2 border border-slate-200/80">
+                      <div className="text-[11px] font-semibold text-slate-600">{param.label_hi}</div>
+                      <div className="text-xs text-slate-900 mt-0.5 break-words">{val || '—'}</div>
+                    </div>
+                  );
+                })}
               </div>
 
               {w.attachments && w.attachments.length > 0 && (

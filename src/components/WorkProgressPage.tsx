@@ -379,6 +379,9 @@ export function WorkProgressPage({
                 <th>Block / GP</th>
                 <th>Work Title</th>
                 <th>Status</th>
+                {MONITORING_EVALUATION_PARAMETERS.map((p) => (
+                  <th key={p.key}>{p.label_hi}</th>
+                ))}
                 <th>Photos</th>
                 <th>Actions</th>
               </tr>
@@ -419,6 +422,14 @@ export function WorkProgressPage({
                       {w.status}
                     </span>
                   </td>
+                  {MONITORING_EVALUATION_PARAMETERS.map((p) => {
+                    const val = String(w.responses?.[p.key] ?? '').trim();
+                    return (
+                      <td key={p.key} data-label={p.label_hi} className="text-xs text-slate-700 max-w-[180px] break-words">
+                        {val || '—'}
+                      </td>
+                    );
+                  })}
                   <td data-label="Photos">
                     {(() => {
                       const photos = (w.attachments || []).filter((a) =>
