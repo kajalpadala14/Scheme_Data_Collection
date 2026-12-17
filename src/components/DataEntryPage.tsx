@@ -124,6 +124,9 @@ export function DataEntryPage({ initialSchemeId, onSaved }: DataEntryPageProps) 
       return;
     }
 
+    const isDelayReasonRequired =
+      String(responses.physical_progress_15_days ?? '') === 'नहीं (No)';
+
     const requiredResponseChecks: Array<[string, string]> = [
       ['village_name', '4. ग्राम का नाम (Village Name)'],
       ['work_site', '5. कार्य स्थल (Work Place)'],
@@ -131,7 +134,9 @@ export function DataEntryPage({ initialSchemeId, onSaved }: DataEntryPageProps) 
       ['admin_sanction_date', '7. प्रशासनिक स्वीकृति दिनांक'],
       ['work_start_date', '8. कार्य प्रारंभ करने की तिथि'],
       ['physical_progress_15_days', '10. पिछले 15 दिनों में भौतिक प्रगति (हाँ/नहीं)'],
-      ['delay_reason', '11. प्रगति नहीं होने/मंद का सटीक कारण'],
+      ...(isDelayReasonRequired
+        ? ([['delay_reason', '11. प्रगति नहीं होने/मंद का सटीक कारण']] as Array<[string, string]>)
+        : []),
       ...MONITORING_EVALUATION_PARAMETERS.map((p, idx): [string, string] => [
         p.key,
         `${idx + 1}. ${p.label_hi}`,
@@ -162,7 +167,7 @@ export function DataEntryPage({ initialSchemeId, onSaved }: DataEntryPageProps) 
     }
 
     if (pendingFiles.length === 0) {
-      setErrorMsg('13. फोटोग्राफ (जियोटैग) एवं दस्तावेज़ (Photograph / Document) is required.');
+      setErrorMsg('14. फोटोग्राफ (जियोटैग) एवं दस्तावेज़ (Photograph / Document) is required.');
       return;
     }
 
@@ -279,7 +284,7 @@ export function DataEntryPage({ initialSchemeId, onSaved }: DataEntryPageProps) 
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
               <div>
                 <label htmlFor="de-block" className="block text-sm font-semibold text-slate-700 mb-1">
-                  विकासखंड (Block) <span className="text-red-600">*</span>
+                  1. विकासखंड (Block) <span className="text-red-600">*</span>
                 </label>
                 <select
                   id="de-block"
@@ -429,7 +434,7 @@ export function DataEntryPage({ initialSchemeId, onSaved }: DataEntryPageProps) 
 
               <div>
                 <label htmlFor="de-status" className="block text-sm font-semibold text-slate-700 mb-1">
-                  8. कार्य की वर्तमान स्थिति <span className="text-red-600">*</span>
+                  9. कार्य की वर्तमान स्थिति <span className="text-red-600">*</span>
                 </label>
                 <select
                   id="de-status"
@@ -447,7 +452,7 @@ export function DataEntryPage({ initialSchemeId, onSaved }: DataEntryPageProps) 
 
               <div>
                 <span className="block text-sm font-semibold text-slate-700 mb-1">
-                  9. पिछले 15 दिनों में भौतिक प्रगति (हाँ/नहीं) <span className="text-red-600">*</span>
+                  10. पिछले 15 दिनों में भौतिक प्रगति (हाँ/नहीं) <span className="text-red-600">*</span>
                 </span>
                 <div className="flex flex-wrap gap-4 pt-2">
                   {['हाँ (Yes)', 'नहीं (No)'].map((opt) => (
@@ -468,12 +473,15 @@ export function DataEntryPage({ initialSchemeId, onSaved }: DataEntryPageProps) 
 
               <div className="md:col-span-2 lg:col-span-3">
                 <label htmlFor="de-delay-reason" className="block text-sm font-semibold text-slate-700 mb-1">
-                  10. प्रगति नहीं होने/मंद का सटीक कारण <span className="text-red-600">*</span>
+                  11. प्रगति नहीं होने/मंद का सटीक कारण{' '}
+                  {String(responses.physical_progress_15_days ?? '') === 'नहीं (No)' && (
+                    <span className="text-red-600">*</span>
+                  )}
                 </label>
                 <textarea
                   id="de-delay-reason"
                   rows={2}
-                  required
+                  required={String(responses.physical_progress_15_days ?? '') === 'नहीं (No)'}
                   value={String(responses.delay_reason ?? '')}
                   onChange={(e) => handleFieldChange('delay_reason', e.target.value)}
                   placeholder="प्रगति नहीं होने या मंद होने का सटीक कारण लिखें..."
@@ -521,7 +529,7 @@ export function DataEntryPage({ initialSchemeId, onSaved }: DataEntryPageProps) 
 
               <div>
                 <label htmlFor="de-action-officer" className="block text-sm font-semibold text-slate-700 mb-1">
-                  11. आवश्यक कार्यवाही/जिम्मेदार अधिकारी <span className="text-red-600">*</span>
+                  12. आवश्यक कार्यवाही/जिम्मेदार अधिकारी <span className="text-red-600">*</span>
                 </label>
                 <input
                   id="de-action-officer"
@@ -536,7 +544,7 @@ export function DataEntryPage({ initialSchemeId, onSaved }: DataEntryPageProps) 
 
               <div>
                 <label htmlFor="de-target-date" className="block text-sm font-semibold text-slate-700 mb-1">
-                  12. पूर्णता की लक्ष्य तिथि <span className="text-red-600">*</span>
+                  13. पूर्णता की लक्ष्य तिथि <span className="text-red-600">*</span>
                 </label>
                 <input
                   id="de-target-date"
@@ -676,7 +684,7 @@ export function DataEntryPage({ initialSchemeId, onSaved }: DataEntryPageProps) 
         {/* Photo Upload */}
         <fieldset className="bg-white rounded-xl border border-slate-200 p-3.5 sm:p-5 shadow-xs">
           <legend className="text-xs font-bold uppercase tracking-wider text-slate-600 px-2">
-            13. फोटोग्राफ (जियोटैग) एवं दस्तावेज़ <span className="text-red-600">*</span>
+            14. फोटोग्राफ (जियोटैग) एवं दस्तावेज़ <span className="text-red-600">*</span>
           </legend>
           <div className="mt-3 space-y-3">
             <label className="flex flex-col items-center justify-center border-2 border-dashed border-slate-300 rounded-xl p-4 sm:p-5 bg-slate-50 hover:bg-blue-50/40 cursor-pointer text-center">
