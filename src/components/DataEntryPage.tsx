@@ -88,24 +88,22 @@ export function DataEntryPage({ initialSchemeId, onSaved }: DataEntryPageProps) 
 
   const handleFileSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
     setErrorMsg('');
-    const files = Array.from(e.target.files || []);
-    const allowed = ['image/jpeg', 'image/jpg', 'image/png', 'application/pdf'];
-    const added: PendingFile[] = [];
-    for (const file of files) {
-      if (!allowed.includes(file.type)) {
-        setErrorMsg(`Unsupported file "${file.name}". Allowed: JPG, JPEG, PNG, PDF.`);
-        continue;
-      }
-      if (file.size > 10 * 1024 * 1024) {
-        setErrorMsg(`"${file.name}" exceeds 10 MB limit.`);
-        continue;
-      }
-      const base64 = await fileToBase64(file);
-      const previewUrl = file.type.startsWith('image/') ? URL.createObjectURL(file) : '';
-      added.push({ file, previewUrl, base64 });
-    }
-    setPendingFiles((prev) => [...prev, ...added]);
+    const file = e.target.files?.[0];
     e.target.value = '';
+    if (!file) return;
+
+    const allowed = ['image/jpeg', 'image/jpg', 'image/png', 'application/pdf'];
+    if (!allowed.includes(file.type)) {
+      setErrorMsg(`Unsupported file "${file.name}". Allowed: JPG, JPEG, PNG, PDF.`);
+      return;
+    }
+    if (file.size > 10 * 1024 * 1024) {
+      setErrorMsg(`"${file.name}" exceeds 10 MB limit.`);
+      return;
+    }
+    const base64 = await fileToBase64(file);
+    const previewUrl = file.type.startsWith('image/') ? URL.createObjectURL(file) : '';
+    setPendingFiles([{ file, previewUrl, base64 }]);
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -608,12 +606,11 @@ export function DataEntryPage({ initialSchemeId, onSaved }: DataEntryPageProps) 
               <Upload className="w-6 h-6 text-blue-700 mb-1.5" />
               <span className="text-sm font-semibold text-slate-700">
                 {lang === 'hi'
-                  ? 'कार्य स्थल के जियोटैग फोटोग्राफ (JPG, PNG) या PDF अपलोड करें'
-                  : 'Upload geotagged work site photographs (JPG, PNG) or PDF'}
+                  ? 'कार्य स्थल का 1 जियोटैग फोटोग्राफ (JPG, PNG) या PDF अपलोड करें'
+                  : 'Upload 1 geotagged work site photograph (JPG, PNG) or PDF'}
               </span>
               <input
                 type="file"
-                multiple
                 accept=".jpg,.jpeg,.png,.pdf,image/jpeg,image/png,application/pdf"
                 onChange={handleFileSelect}
                 className="visually-hidden"

@@ -52,6 +52,7 @@ export async function rpc<T = unknown>(
     if (
       action !== 'login' &&
       action !== 'logout' &&
+      action !== 'getBootstrap' &&
       (res.status === 401 || isSessionExpiredError(errorMessage))
     ) {
       setToken(null);

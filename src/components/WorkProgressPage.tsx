@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Eye, RotateCcw, Search, SlidersHorizontal, Trash2, TrendingUp, Upload } from 'lucide-react';
+import { Eye, Pencil, RotateCcw, Save, Search, SlidersHorizontal, Trash2, TrendingUp, Upload, X } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { rpc } from '../services/api';
 import type { Attachment, WorkItem, WorkStatus } from '../types/portal';
@@ -10,6 +10,7 @@ interface WorkProgressPageProps {
   initialBlockId?: string;
   initialGpId?: string;
   initialStatus?: string;
+  embedded?: boolean;
 }
 
 export function WorkProgressPage({
@@ -17,6 +18,7 @@ export function WorkProgressPage({
   initialBlockId = '',
   initialGpId = '',
   initialStatus = '',
+  embedded = false,
 }: WorkProgressPageProps) {
   const { schemes, blocks, gramPanchayats, hasRole, lang } = useAuth();
 
@@ -39,6 +41,11 @@ export function WorkProgressPage({
   const [newPct, setNewPct] = useState(0);
   const [newRemarks, setNewRemarks] = useState('');
   const [updating, setUpdating] = useState(false);
+
+  const [editingDetails, setEditingDetails] = useState(false);
+  const [editTitle, setEditTitle] = useState('');
+  const [editResponses, setEditResponses] = useState<Record<string, string | number | boolean | string[]>>({});
+  const [savingDetails, setSavingDetails] = useState(false);
 
   const fetchWorks = useCallback(async () => {
     setLoading(true);
@@ -80,6 +87,46 @@ export function WorkProgressPage({
     setNewStatus(w.status);
     setNewPct(w.progress_percent);
     setNewRemarks('');
+    setEditingDetails(false);
+    setEditTitle(w.work_title);
+    setEditResponses({ ...(w.responses || {}) });
+  };
+
+  const handleSaveDetails = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedWork) return;
+    setSavingDetails(true);
+    setError('');
+    try {
+      const trimmedTitle = editTitle.trim() || selectedWork.work_title;
+      await rpc('saveWork', {
+        id: selectedWork.id,
+        scheme_id: selectedWork.scheme_id,
+        block_id: selectedWork.block_id,
+        gram_panchayat_id: selectedWork.gram_panchayat_id,
+        work_title: trimmedTitle,
+        work_code: selectedWork.work_code,
+        status: selectedWork.status,
+        progress_percent: selectedWork.progress_percent,
+        responses: editResponses,
+      });
+      setSelectedWork((prev) =>
+        prev
+          ? {
+              ...prev,
+              work_title: trimmedTitle,
+              responses: { ...editResponses },
+              updated_at: new Date().toISOString(),
+            }
+          : null
+      );
+      setEditingDetails(false);
+      await fetchWorks();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to save work details');
+    } finally {
+      setSavingDetails(false);
+    }
   };
 
   const handleUpdateProgress = async (e: React.FormEvent) => {
@@ -137,12 +184,14 @@ export function WorkProgressPage({
 
   return (
     <div className="space-y-5">
-      <div>
-        <h2 className="text-xl font-bold text-slate-900">Work Progress &amp; Tracking</h2>
-        <p className="text-sm text-slate-500">
-          Search works across schemes, update progress percentages, upload site photographs, and review progress history.
-        </p>
-      </div>
+      {!embedded && (
+        <div>
+          <h2 className="text-xl font-bold text-slate-900">Work Progress &amp; Tracking</h2>
+          <p className="text-sm text-slate-500">
+            Search works across schemes, update progress percentages, upload site photographs, and review progress history.
+          </p>
+        </div>
+      )}
 
       {/* Filters */}
       <search className="bg-white p-4 rounded-xl border border-slate-200 shadow-xs space-y-3">
@@ -457,21 +506,263 @@ export function WorkProgressPage({
               <div>
                 <span className="text-slate-500 block">Current Status</span>
                 <strong className="text-blue-700">
-                  {selectedWork.status}
+                  {selectedWork.status} ({selectedWork.progress_percent}%)
                 </strong>
               </div>
-              {Boolean(selectedWork.responses?.village_name) && (
-                <div>
-                  <span className="text-slate-500 block">ग्राम का नाम</span>
-                  <strong>{String(selectedWork.responses.village_name)}</strong>
+            </div>
+
+            {/* All Data Entry Fields */}
+            <div className="p-4 rounded-xl border border-slate-200 bg-white space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <h3 className="text-sm font-bold text-slate-900">
+                  Data Entry Details (प्रविष्टि विवरण)
+                </h3>
+                {!editingDetails ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setEditTitle(selectedWork.work_title);
+                      setEditResponses({ ...(selectedWork.responses || {}) });
+                      setEditingDetails(true);
+                    }}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-600 text-white text-xs font-semibold shadow-xs cursor-pointer"
+                  >
+                    <Pencil className="w-3.5 h-3.5" />
+                    Edit Details
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => setEditingDetails(false)}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600 text-xs font-semibold cursor-pointer"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                    Cancel
+                  </button>
+                )}
+              </div>
+
+              {editingDetails ? (
+                <form onSubmit={handleSaveDetails} className="space-y-3">
+                  <div>
+                    <label htmlFor="edit-work-title" className="block text-[11px] font-semibold text-slate-600 mb-1">
+                      कार्य का नाम (Work Title) *
+                    </label>
+                    <input
+                      id="edit-work-title"
+                      type="text"
+                      required
+                      value={editTitle}
+                      onChange={(e) => setEditTitle(e.target.value)}
+                      className="portal-input text-xs"
+                    />
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                    {(() => {
+                      const schemeFields = schemeMap.get(selectedWork.scheme_id)?.fields || [];
+                      const coreFields: { key: string; label: string; type?: 'text' | 'textarea' | 'yesno' }[] = [
+                        { key: 'village_name', label: 'ग्राम का नाम' },
+                        { key: 'work_site', label: 'कार्य स्थल' },
+                        { key: 'admin_sanction_no_date', label: 'प्रशासकीय स्वीकृति क्रमांक एवं दिनांक' },
+                        { key: 'work_start_date', label: 'कार्य प्रारंभ करने की तिथि' },
+                        { key: 'physical_progress_15_days', label: 'पिछले 15 दिनों में भौतिक प्रगति (हाँ/नहीं)', type: 'yesno' },
+                        { key: 'delay_reason', label: 'प्रगति नहीं होने/विलंब का सटीक कारण', type: 'textarea' },
+                        { key: 'required_action_officer', label: 'आवश्यक कार्यवाही/जिम्मेदार अधिकारी' },
+                        { key: 'target_completion_date', label: 'पूर्णता की लक्ष्य तिथि' },
+                      ];
+                      const extraLabelMap: Record<string, string> = {
+                        sub_scheme: 'उप-योजना / मद',
+                        work_type: 'कार्य का प्रकार',
+                        sanction_amount: 'स्वीकृत राशि (₹)',
+                        sanction_year: 'स्वीकृति वर्ष',
+                      };
+                      const seen = new Set<string>(['gp_name', 'gram_panchayat_name']);
+                      const controls: React.ReactNode[] = [];
+
+                      for (const sf of [...schemeFields].sort((a, b) => a.order_index - b.order_index)) {
+                        if (seen.has(sf.field_key) || coreFields.some((c) => c.key === sf.field_key)) continue;
+                        seen.add(sf.field_key);
+                        const val = String(editResponses[sf.field_key] ?? '');
+                        controls.push(
+                          <div key={sf.field_key}>
+                            <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                              {sf.label_hi || sf.label_en}
+                            </label>
+                            {sf.field_type === 'select' && sf.options.length > 0 ? (
+                              <select
+                                value={val}
+                                onChange={(e) => setEditResponses((prev) => ({ ...prev, [sf.field_key]: e.target.value }))}
+                                className="portal-select text-xs"
+                              >
+                                <option value="">-- चुनें --</option>
+                                {sf.options.map((o) => (
+                                  <option key={o} value={o}>{o}</option>
+                                ))}
+                              </select>
+                            ) : (
+                              <input
+                                type="text"
+                                value={val}
+                                onChange={(e) => setEditResponses((prev) => ({ ...prev, [sf.field_key]: e.target.value }))}
+                                className="portal-input text-xs"
+                              />
+                            )}
+                          </div>
+                        );
+                      }
+
+                      for (const cf of coreFields) {
+                        if (seen.has(cf.key)) continue;
+                        seen.add(cf.key);
+                        const val = String(editResponses[cf.key] ?? '');
+                        controls.push(
+                          <div key={cf.key} className={cf.type === 'textarea' ? 'sm:col-span-2' : ''}>
+                            <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                              {cf.label}
+                            </label>
+                            {cf.type === 'yesno' ? (
+                              <select
+                                value={val}
+                                onChange={(e) => setEditResponses((prev) => ({ ...prev, [cf.key]: e.target.value }))}
+                                className="portal-select text-xs"
+                              >
+                                <option value="">-- चुनें --</option>
+                                <option value="हाँ (Yes)">हाँ (Yes)</option>
+                                <option value="नहीं (No)">नहीं (No)</option>
+                              </select>
+                            ) : cf.type === 'textarea' ? (
+                              <textarea
+                                rows={2}
+                                value={val}
+                                onChange={(e) => setEditResponses((prev) => ({ ...prev, [cf.key]: e.target.value }))}
+                                className="portal-textarea text-xs"
+                              />
+                            ) : (
+                              <input
+                                type="text"
+                                value={val}
+                                onChange={(e) => setEditResponses((prev) => ({ ...prev, [cf.key]: e.target.value }))}
+                                className="portal-input text-xs"
+                              />
+                            )}
+                          </div>
+                        );
+                      }
+
+                      for (const [k, raw] of Object.entries(editResponses)) {
+                        if (seen.has(k)) continue;
+                        seen.add(k);
+                        controls.push(
+                          <div key={k}>
+                            <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                              {extraLabelMap[k] || k.replace(/_/g, ' ')}
+                            </label>
+                            <input
+                              type="text"
+                              value={Array.isArray(raw) ? raw.join(', ') : String(raw ?? '')}
+                              onChange={(e) => setEditResponses((prev) => ({ ...prev, [k]: e.target.value }))}
+                              className="portal-input text-xs"
+                            />
+                          </div>
+                        );
+                      }
+
+                      return controls;
+                    })()}
+                  </div>
+                  <div className="flex justify-end gap-2 pt-2">
+                    <button
+                      type="button"
+                      onClick={() => setEditingDetails(false)}
+                      className="px-3 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold cursor-pointer"
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="submit"
+                      disabled={savingDetails}
+                      className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold disabled:opacity-50 cursor-pointer"
+                    >
+                      <Save className="w-3.5 h-3.5" />
+                      {savingDetails ? 'Saving...' : 'Save Details'}
+                    </button>
+                  </div>
+                </form>
+              ) : (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                {(() => {
+                  const resp = selectedWork.responses || {};
+                  const schemeFields = schemeMap.get(selectedWork.scheme_id)?.fields || [];
+                  const coreFields: { key: string; label: string }[] = [
+                    { key: 'village_name', label: 'ग्राम का नाम' },
+                    { key: 'work_site', label: 'कार्य स्थल' },
+                    { key: 'admin_sanction_no_date', label: 'प्रशासकीय स्वीकृति क्रमांक एवं दिनांक' },
+                    { key: 'work_start_date', label: 'कार्य प्रारंभ करने की तिथि' },
+                    { key: 'physical_progress_15_days', label: 'पिछले 15 दिनों में भौतिक प्रगति (हाँ/नहीं)' },
+                    { key: 'delay_reason', label: 'प्रगति नहीं होने/विलंब का सटीक कारण' },
+                    { key: 'required_action_officer', label: 'आवश्यक कार्यवाही/जिम्मेदार अधिकारी' },
+                    { key: 'target_completion_date', label: 'पूर्णता की लक्ष्य तिथि' },
+                  ];
+
+                  const extraLabelMap: Record<string, string> = {
+                    sub_scheme: 'उप-योजना / मद',
+                    work_type: 'कार्य का प्रकार',
+                    sanction_amount: 'स्वीकृत राशि (₹)',
+                    sanction_year: 'स्वीकृति वर्ष',
+                  };
+
+                  const items: { key: string; label: string; value: string }[] = [];
+                  const seen = new Set<string>(['gp_name', 'gram_panchayat_name']);
+
+                  // 1. Scheme-specific custom fields (e.g. sub_scheme) before core fields
+                  for (const sf of [...schemeFields].sort((a, b) => a.order_index - b.order_index)) {
+                    if (seen.has(sf.field_key) || coreFields.some((c) => c.key === sf.field_key)) continue;
+                    seen.add(sf.field_key);
+                    const raw = resp[sf.field_key];
+                    const val = Array.isArray(raw) ? raw.join(', ') : String(raw ?? '').trim();
+                    items.push({
+                      key: sf.field_key,
+                      label: sf.label_hi || sf.label_en,
+                      value: val || '—',
+                    });
+                  }
+
+                  // 2. Standard Data Entry fields
+                  for (const cf of coreFields) {
+                    if (seen.has(cf.key)) continue;
+                    seen.add(cf.key);
+                    const raw = resp[cf.key];
+                    const val = Array.isArray(raw) ? raw.join(', ') : String(raw ?? '').trim();
+                    items.push({ key: cf.key, label: cf.label, value: val || '—' });
+                  }
+
+                  // 3. Any remaining response keys (e.g. work_type, sanction_amount)
+                  for (const [k, raw] of Object.entries(resp)) {
+                    if (seen.has(k)) continue;
+                    seen.add(k);
+                    const val = Array.isArray(raw) ? raw.join(', ') : String(raw ?? '').trim();
+                    if (!val) continue;
+                    items.push({
+                      key: k,
+                      label: extraLabelMap[k] || k.replace(/_/g, ' '),
+                      value: val,
+                    });
+                  }
+
+                  return items.map((item) => (
+                    <div key={item.key} className="p-2.5 rounded-lg bg-slate-50 border border-slate-200/80">
+                      <span className="text-slate-500 block text-[11px]">{item.label}</span>
+                      <strong className="text-slate-900 break-words">{item.value}</strong>
+                    </div>
+                  ));
+                })()}
                 </div>
               )}
-              {Boolean(selectedWork.responses?.work_site) && (
-                <div>
-                  <span className="text-slate-500 block">कार्य स्थल</span>
-                  <strong>{String(selectedWork.responses.work_site)}</strong>
-                </div>
-              )}
+              <div className="flex flex-wrap gap-4 pt-2 border-t border-slate-100 text-[11px] text-slate-500">
+                <span>Work Code: <strong className="text-slate-700">{selectedWork.work_code || selectedWork.id}</strong></span>
+                <span>Created By: <strong className="text-slate-700">{selectedWork.created_by_name}</strong></span>
+                <span>Last Updated: <strong className="text-slate-700">{selectedWork.updated_at.slice(0, 10)}</strong></span>
+              </div>
             </div>
 
             {/* Update Progress Form */}

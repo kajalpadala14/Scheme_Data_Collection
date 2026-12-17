@@ -91,7 +91,10 @@ export function LoginPage() {
                   autoCapitalize="none"
                   spellCheck={false}
                   value={userId}
-                  onChange={(e) => setUserId(e.target.value)}
+                  onChange={(e) => {
+                    clearSessionError();
+                    setUserId(e.target.value);
+                  }}
                   placeholder="admin / block_dantewada"
                   className="portal-input !pl-10"
                 />
@@ -111,7 +114,10 @@ export function LoginPage() {
                   required
                   autoComplete="current-password"
                   value={password}
-                  onChange={(e) => setPassword(e.target.value)}
+                  onChange={(e) => {
+                    clearSessionError();
+                    setPassword(e.target.value);
+                  }}
                   placeholder="••••••••"
                   className="portal-input !pl-10"
                 />

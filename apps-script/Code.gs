@@ -387,7 +387,25 @@ function handleDashboardStats_(ss, user, schemeFilter) {
         const bw = works.filter((w) => w.block_id === b.id);
         return { block_id: b.id, name_en: b.name_en, total: bw.length, ongoing: bw.filter((w) => w.status === 'Ongoing').length, completed: bw.filter((w) => w.status === 'Completed').length, avgProgress: bw.length ? Math.round(bw.reduce((a, b) => a + b._progress, 0) / bw.length) : 0 };
       }),
-      byGP: [],
+      byGP: (function () {
+        const gpMap = {};
+        works.forEach((w) => {
+          const gid = w.gram_panchayat_id;
+          if (!gid) return;
+          if (!gpMap[gid]) gpMap[gid] = { total: 0, completed: 0, sum: 0, block_id: w.block_id };
+          gpMap[gid].total++;
+          if (w.status === 'Completed') gpMap[gid].completed++;
+          gpMap[gid].sum += w._progress;
+        });
+        return Object.keys(gpMap).map((gid) => ({
+          gram_panchayat_id: gid,
+          name_en: gid,
+          block_id: gpMap[gid].block_id,
+          total: gpMap[gid].total,
+          completed: gpMap[gid].completed,
+          avgProgress: gpMap[gid].total ? Math.round(gpMap[gid].sum / gpMap[gid].total) : 0,
+        }));
+      })(),
       recentUpdates: progressLogs.slice(-8).reverse(),
       latestPhotos: attachments
         .filter((a) => String(a.file_type).indexOf('image/') === 0)

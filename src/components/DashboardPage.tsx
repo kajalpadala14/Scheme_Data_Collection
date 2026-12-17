@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import {
   BarChart,
   Bar,
@@ -27,6 +27,10 @@ import { useAuth } from '../context/AuthContext';
 import { rpc } from '../services/api';
 import type { DistrictDashboardStats, WorkItem } from '../types/portal';
 import type { NavRoute } from './PortalLayout';
+
+const WorkProgressPage = lazy(() =>
+  import('./WorkProgressPage').then((m) => ({ default: m.WorkProgressPage }))
+);
 
 const STATUS_COLORS = ['#64748b', '#1d4ed8', '#15803d', '#b45309'];
 
@@ -66,14 +70,42 @@ export function DashboardPage({ schemeId, onNavigate }: DashboardPageProps) {
     setError('');
     Promise.all([
       rpc<DistrictDashboardStats>('getDashboardStats', { scheme_id: schemeId || null }),
-      schemeId ? rpc<WorkItem[]>('listWorks', { scheme_id: schemeId }) : Promise.resolve([]),
+      rpc<WorkItem[]>('listWorks', schemeId ? { scheme_id: schemeId } : {}),
     ])
       .then(([s, wList]) => {
         if (active) {
-          setStats(s);
-          setSchemeWorks(wList);
+          let enrichedStats = s;
+          if ((!s.byGP || s.byGP.length === 0) && wList.length > 0) {
+            const gpStatsMap = new Map<string, { total: number; completed: number; sum: number; block_id: string }>();
+            for (const w of wList) {
+              const cur = gpStatsMap.get(w.gram_panchayat_id) || {
+                total: 0,
+                completed: 0,
+                sum: 0,
+                block_id: w.block_id,
+              };
+              cur.total += 1;
+              if (w.status === 'Completed') cur.completed += 1;
+              cur.sum += Number(w.progress_percent || 0);
+              gpStatsMap.set(w.gram_panchayat_id, cur);
+            }
+            enrichedStats = {
+              ...s,
+              byGP: Array.from(gpStatsMap.entries()).map(([gid, st]) => ({
+                gram_panchayat_id: gid,
+                name_en: gid,
+                block_id: st.block_id,
+                total: st.total,
+                completed: st.completed,
+                avgProgress: st.total ? Math.round(st.sum / st.total) : 0,
+              })),
+            };
+          }
+          const visibleWorks = schemeId ? wList : [];
+          setStats(enrichedStats);
+          setSchemeWorks(visibleWorks);
           try {
-            sessionStorage.setItem(cacheKey, JSON.stringify({ stats: s, works: wList }));
+            sessionStorage.setItem(cacheKey, JSON.stringify({ stats: enrichedStats, works: visibleWorks }));
           } catch {
             // ignore quota
           }
@@ -308,70 +340,15 @@ export function DashboardPage({ schemeId, onNavigate }: DashboardPageProps) {
               </button>
             </div>
           ) : (
-            <div tabIndex={0} role="region" aria-label="Selected Scheme Works" className="table-wrapper">
-              <table className="portal-table stack-mobile">
-                <thead>
-                  <tr>
-                    <th>Work ID</th>
-                    <th>Block</th>
-                    <th>Gram Panchayat</th>
-                    <th>Work Title</th>
-                    <th>Status</th>
-                    <th>Photos</th>
-                    <th>Updated</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {schemeWorks.map((w) => {
-                    const bName = blocks.find((b) => b.id === w.block_id)?.name_en || w.block_id;
-                    const gpName =
-                      gramPanchayats.find((g) => g.id === w.gram_panchayat_id)?.name_hi ||
-                      w.gram_panchayat_id;
-                    const photos = (w.attachments || []).filter((a) =>
-                      a.file_type.startsWith('image/')
-                    );
-                    return (
-                      <tr key={w.id}>
-                        <th>{w.id}</th>
-                        <td data-label="Block">{bName}</td>
-                        <td data-label="Gram Panchayat">{gpName}</td>
-                        <td data-label="Work Title">{w.work_title}</td>
-                        <td data-label="Status">{w.status}</td>
-                        <td data-label="Photos">
-                          {photos.length === 0 ? (
-                            <span className="text-xs text-slate-400">No photos</span>
-                          ) : (
-                            <div className="flex items-center gap-1.5">
-                              {photos.slice(0, 3).map((p) => (
-                                <a
-                                  key={p.id}
-                                  href={p.url}
-                                  target="_blank"
-                                  rel="noreferrer"
-                                  title={`${p.file_name} (${p.uploaded_at.slice(0, 10)})`}
-                                >
-                                  <img
-                                    src={p.url}
-                                    alt={p.file_name}
-                                    className="w-10 h-10 object-cover rounded border border-slate-200 hover:border-blue-500"
-                                  />
-                                </a>
-                              ))}
-                              {photos.length > 3 && (
-                                <span className="text-xs font-semibold text-slate-600">
-                                  +{photos.length - 3}
-                                </span>
-                              )}
-                            </div>
-                          )}
-                        </td>
-                        <td data-label="Updated">{w.updated_at.slice(0, 10)}</td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
+            <Suspense
+              fallback={
+                <div className="p-6 text-center text-sm text-slate-500">
+                  Loading works...
+                </div>
+              }
+            >
+              <WorkProgressPage key={schemeId} initialSchemeId={schemeId} embedded />
+            </Suspense>
           )}
         </div>
       )}
@@ -488,7 +465,7 @@ export function DashboardPage({ schemeId, onNavigate }: DashboardPageProps) {
             <p className="text-sm text-slate-400 py-6 text-center">No progress updates yet.</p>
           ) : (
             <ul className="space-y-2.5">
-              {stats!.recentUpdates.map((u) => (
+              {stats!.recentUpdates.slice(0, 5).map((u) => (
                 <li key={u.id} className="p-3 rounded-lg bg-slate-50 border border-slate-200 text-xs">
                   <div className="flex justify-between font-semibold text-slate-800">
                     <span>{u.work_id} • {u.status}</span>

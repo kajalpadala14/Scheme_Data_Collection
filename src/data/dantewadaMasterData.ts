@@ -119,10 +119,23 @@ export const DANTEWADA_SCHEMES: Scheme[] = [
     id: 'SCH-06',
     code: 'Scheme 06',
     name: 'जिला पंचायत विकास निधि',
-    description: 'जिला पंचायत विकास निधि के अंतर्गत स्वीकृत एवं प्रगतिरत कार्यों की निगरानी।',
+    description: 'जिला पंचायत विकास निधि (RGSA एवं गौण खनिज योजना सहित) के अंतर्गत स्वीकृत एवं प्रगतिरत कार्यों की निगरानी।',
     color: '#0369a1',
     is_active: true,
-    fields: DEFAULT_FIELDS('SCH-06'),
+    fields: [
+      {
+        id: 'SCH-06-f1',
+        field_key: 'sub_scheme',
+        label_en: 'Sub-Scheme / Funding Head',
+        label_hi: 'उप-योजना / मद',
+        field_type: 'select',
+        options: ['RGSA', 'गौण खनिज योजना', 'अन्य (Other)'],
+        required: true,
+        order_index: 0,
+        section_en: 'Work Identification & Approval',
+      },
+      ...DEFAULT_FIELDS('SCH-06'),
+    ],
   },
 ];
 
