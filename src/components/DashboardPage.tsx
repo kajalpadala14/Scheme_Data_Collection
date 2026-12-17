@@ -372,8 +372,11 @@ export function DashboardPage({ schemeId, onNavigate }: DashboardPageProps) {
                         </p>
                         <p className="text-[11px] text-slate-500">
                           {blk?.name_en || w.block_id} • {gp?.name_hi || w.gram_panchayat_id}
-                          {w.responses?.admin_sanction_no_date
-                            ? ` • स्वीकृति: ${String(w.responses.admin_sanction_no_date)}`
+                          {w.responses?.admin_sanction_no
+                            ? ` • स्वीकृति क्र.: ${String(w.responses.admin_sanction_no)}`
+                            : ''}
+                          {(w.responses?.admin_sanction_date || w.responses?.admin_sanction_no_date)
+                            ? ` • स्वीकृति दि.: ${String(w.responses?.admin_sanction_date || w.responses?.admin_sanction_no_date)}`
                             : ''}
                         </p>
                         {MONITORING_EVALUATION_PARAMETERS.some((p) => String(w.responses?.[p.key] ?? '').trim()) && (

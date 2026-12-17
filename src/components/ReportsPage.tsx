@@ -23,6 +23,7 @@ export function ReportsPage() {
   const [status, setStatus] = useState('');
   const [works, setWorks] = useState<WorkItem[]>([]);
   const [loading, setLoading] = useState(true);
+  const [exportingPdf, setExportingPdf] = useState(false);
 
   useEffect(() => {
     setLoading(true);
@@ -161,18 +162,26 @@ export function ReportsPage() {
           </button>
           <button
             type="button"
-            disabled={reportView === 'detailed' ? works.length === 0 : consolidatedRows.length === 0}
-            onClick={() => {
-              if (reportView === 'consolidated') {
-                exportConsolidatedToPdf(consolidatedRows, blockLabel);
-              } else {
-                exportWorksToPdf(works, schemes, blocks, gramPanchayats);
+            disabled={exportingPdf || (reportView === 'detailed' ? works.length === 0 : consolidatedRows.length === 0)}
+            onClick={async () => {
+              setExportingPdf(true);
+              try {
+                if (reportView === 'consolidated') {
+                  await exportConsolidatedToPdf(consolidatedRows, blockLabel);
+                } else {
+                  await exportWorksToPdf(works, schemes, blocks, gramPanchayats);
+                }
+              } catch (err) {
+                console.error('PDF export failed:', err);
+                alert(err instanceof Error ? `PDF export failed: ${err.message}` : 'PDF export failed');
+              } finally {
+                setExportingPdf(false);
               }
             }}
             className="inline-flex items-center justify-center gap-1.5 px-3 sm:px-4 py-2.5 min-h-[44px] rounded-lg bg-slate-800 hover:bg-slate-900 disabled:opacity-50 text-white text-xs sm:text-sm font-semibold cursor-pointer"
           >
             <FileText className="w-4 h-4 shrink-0" />
-            <span>Export PDF</span>
+            <span>{exportingPdf ? 'Generating PDF...' : 'Export PDF'}</span>
           </button>
         </div>
       </div>
@@ -393,23 +402,24 @@ export function ReportsPage() {
                   <th>कार्य का नाम</th>
                   <th>ग्राम का नाम</th>
                   <th>कार्य स्थल</th>
-                  <th>प्रशासकीय स्वीकृति क्रमांक एवं दिनांक</th>
+                  <th>प्रशासनिक स्वीकृति क्रमांक</th>
+                  <th>प्रशासनिक स्वीकृति दिनांक</th>
                   <th>कार्य प्रारंभ करने की तिथि</th>
                   <th>कार्य की वर्तमान स्थिति</th>
                   <th>पिछले 15 दिनों में भौतिक प्रगति (हाँ/नहीं)</th>
-                  <th>प्रगति नहीं होने/विलंब का सटीक कारण</th>
-                  <th>आवश्यक कार्यवाही/जिम्मेदार अधिकारी</th>
-                  <th>पूर्णता की लक्ष्य तिथि</th>
+                  <th>प्रगति नहीं होने/मंद का सटीक कारण</th>
                   <th>कार्य प्रगति मूल्यांकन (भौतिक सत्यापन)</th>
                   <th>गुणवत्ता मूल्यांकन (तकनीकी एवं गुणवत्ता परीक्षण)</th>
                   <th>अंतिम मूल्यांकन (कार्य पूर्णता एवं अंतिम सत्यापन)</th>
+                  <th>आवश्यक कार्यवाही/जिम्मेदार अधिकारी</th>
+                  <th>पूर्णता की लक्ष्य तिथि</th>
                   <th>फोटोग्राफ (जियोटैग)</th>
                 </tr>
               </thead>
               <tbody>
                 {works.length === 0 ? (
                   <tr>
-                    <td colSpan={16} className="text-center py-8 text-slate-500 text-sm">
+                    <td colSpan={17} className="text-center py-8 text-slate-500 text-sm">
                       चयनित फ़िल्टर के लिए कोई कार्य दर्ज नहीं है। (No works found for selected report criteria.)
                     </td>
                   </tr>
@@ -427,8 +437,11 @@ export function ReportsPage() {
                         </td>
                         <td data-label="ग्राम का नाम">{resp(w, 'village_name')}</td>
                         <td data-label="कार्य स्थल">{resp(w, 'work_site', 'implementing_agency')}</td>
-                        <td data-label="प्रशासकीय स्वीकृति क्रमांक एवं दिनांक">
-                          {resp(w, 'admin_sanction_no_date', 'sanction_order_no')}
+                        <td data-label="प्रशासनिक स्वीकृति क्रमांक">
+                          {resp(w, 'admin_sanction_no', 'sanction_order_no')}
+                        </td>
+                        <td data-label="प्रशासनिक स्वीकृति दिनांक">
+                          {resp(w, 'admin_sanction_date', 'admin_sanction_no_date', 'sanction_date')}
                         </td>
                         <td data-label="कार्य प्रारंभ करने की तिथि">
                           {resp(w, 'work_start_date', 'sanction_date')}
@@ -439,13 +452,9 @@ export function ReportsPage() {
                         <td data-label="पिछले 15 दिनों में भौतिक प्रगति (हाँ/नहीं)">
                           {resp(w, 'physical_progress_15_days')}
                         </td>
-                        <td data-label="प्रगति नहीं होने/विलंब का सटीक कारण">
+                        <td data-label="प्रगति नहीं होने/मंद का सटीक कारण">
                           {resp(w, 'delay_reason', 'field_remarks')}
                         </td>
-                        <td data-label="आवश्यक कार्यवाही/जिम्मेदार अधिकारी">
-                          {resp(w, 'required_action_officer')}
-                        </td>
-                        <td data-label="पूर्णता की लक्ष्य तिथि">{resp(w, 'target_completion_date')}</td>
                         <td data-label="कार्य प्रगति मूल्यांकन (भौतिक सत्यापन)">
                           {[resp(w, 'work_progress_evaluation'), resp(w, 'work_progress_evaluation_remark')]
                             .filter((v) => v && v !== '—')
@@ -461,6 +470,10 @@ export function ReportsPage() {
                             .filter((v) => v && v !== '—')
                             .join(' — ') || '—'}
                         </td>
+                        <td data-label="आवश्यक कार्यवाही/जिम्मेदार अधिकारी">
+                          {resp(w, 'required_action_officer')}
+                        </td>
+                        <td data-label="पूर्णता की लक्ष्य तिथि">{resp(w, 'target_completion_date')}</td>
                         <td data-label="फोटोग्राफ (जियोटैग)">
                           {photos.length > 0 ? (
                             <div className="flex items-center gap-1">

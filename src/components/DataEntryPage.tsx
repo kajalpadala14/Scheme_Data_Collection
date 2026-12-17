@@ -19,6 +19,8 @@ interface DataEntryPageProps {
 const STANDARD_RESPONSE_KEYS = [
   'village_name',
   'work_site',
+  'admin_sanction_no',
+  'admin_sanction_date',
   'admin_sanction_no_date',
   'work_start_date',
   'physical_progress_15_days',
@@ -125,16 +127,17 @@ export function DataEntryPage({ initialSchemeId, onSaved }: DataEntryPageProps) 
     const requiredResponseChecks: Array<[string, string]> = [
       ['village_name', '4. ग्राम का नाम (Village Name)'],
       ['work_site', '5. कार्य स्थल (Work Place)'],
-      ['admin_sanction_no_date', '6. प्रशासनिक स्वीकृति क्रमांक एवं दिनांक'],
-      ['work_start_date', '7. कार्य प्रारंभ करने की तिथि'],
-      ['physical_progress_15_days', '9. पिछले 15 दिनों में भौतिक प्रगति (हाँ/नहीं)'],
-      ['delay_reason', '10. प्रगति नहीं होने/मंद का सटीक कारण'],
-      ['required_action_officer', '11. आवश्यक कार्यवाही/जिम्मेदार अधिकारी'],
-      ['target_completion_date', '12. पूर्णता की लक्ष्य तिथि'],
+      ['admin_sanction_no', '6. प्रशासनिक स्वीकृति क्रमांक'],
+      ['admin_sanction_date', '7. प्रशासनिक स्वीकृति दिनांक'],
+      ['work_start_date', '8. कार्य प्रारंभ करने की तिथि'],
+      ['physical_progress_15_days', '10. पिछले 15 दिनों में भौतिक प्रगति (हाँ/नहीं)'],
+      ['delay_reason', '11. प्रगति नहीं होने/मंद का सटीक कारण'],
       ...MONITORING_EVALUATION_PARAMETERS.map((p, idx): [string, string] => [
         p.key,
         `${idx + 1}. ${p.label_hi}`,
       ]),
+      ['required_action_officer', '12. आवश्यक कार्यवाही/जिम्मेदार अधिकारी'],
+      ['target_completion_date', '13. पूर्णता की लक्ष्य तिथि'],
     ];
 
     for (const [key, label] of requiredResponseChecks) {
@@ -382,23 +385,37 @@ export function DataEntryPage({ initialSchemeId, onSaved }: DataEntryPageProps) 
               </div>
 
               <div>
-                <label htmlFor="de-sanction" className="block text-sm font-semibold text-slate-700 mb-1">
-                  6. प्रशासनिक स्वीकृति क्रमांक एवं दिनांक <span className="text-red-600">*</span>
+                <label htmlFor="de-sanction-no" className="block text-sm font-semibold text-slate-700 mb-1">
+                  6. प्रशासनिक स्वीकृति क्रमांक <span className="text-red-600">*</span>
                 </label>
                 <input
-                  id="de-sanction"
+                  id="de-sanction-no"
                   type="text"
                   required
-                  value={String(responses.admin_sanction_no_date ?? '')}
-                  onChange={(e) => handleFieldChange('admin_sanction_no_date', e.target.value)}
-                  placeholder="क्रमांक एवं दिनांक दर्ज करें"
+                  value={String(responses.admin_sanction_no ?? '')}
+                  onChange={(e) => handleFieldChange('admin_sanction_no', e.target.value)}
+                  placeholder="प्रशासनिक स्वीकृति क्रमांक दर्ज करें"
+                  className="portal-input"
+                />
+              </div>
+
+              <div>
+                <label htmlFor="de-sanction-date" className="block text-sm font-semibold text-slate-700 mb-1">
+                  7. प्रशासनिक स्वीकृति दिनांक <span className="text-red-600">*</span>
+                </label>
+                <input
+                  id="de-sanction-date"
+                  type="date"
+                  required
+                  value={String(responses.admin_sanction_date ?? '')}
+                  onChange={(e) => handleFieldChange('admin_sanction_date', e.target.value)}
                   className="portal-input"
                 />
               </div>
 
               <div>
                 <label htmlFor="de-start-date" className="block text-sm font-semibold text-slate-700 mb-1">
-                  7. कार्य प्रारंभ करने की तिथि <span className="text-red-600">*</span>
+                  8. कार्य प्रारंभ करने की तिथि <span className="text-red-600">*</span>
                 </label>
                 <input
                   id="de-start-date"
@@ -464,6 +481,44 @@ export function DataEntryPage({ initialSchemeId, onSaved }: DataEntryPageProps) 
                 />
               </div>
 
+              {/* Work Monitoring & Evaluation (All Schemes) */}
+              <fieldset className="md:col-span-2 lg:col-span-3 bg-slate-50/70 rounded-xl border border-slate-200 p-3.5 sm:p-4">
+                <legend className="text-xs font-bold uppercase tracking-wider text-slate-600 px-2">
+                  {lang === 'hi'
+                    ? 'कार्य निगरानी एवं मूल्यांकन (Work Monitoring & Evaluation)'
+                    : 'Work Monitoring & Evaluation (कार्य निगरानी एवं मूल्यांकन)'}
+                </legend>
+                <p className="text-xs text-slate-500 mt-1 mb-3">
+                  {lang === 'hi'
+                    ? 'सभी योजनाओं के लिए कार्य प्रगति, गुणवत्ता एवं अंतिम सत्यापन से संबंधित तीन मूल्यांकन पैरामीटर:'
+                    : 'Three evaluation parameters applicable across all schemes:'}
+                </p>
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                  {MONITORING_EVALUATION_PARAMETERS.map((param, idx) => (
+                    <div key={param.key}>
+                      <label htmlFor={`de-${param.key}`} className="block text-sm font-semibold text-slate-700 mb-1">
+                        {idx + 1}. {lang === 'hi' ? param.label_hi : `${param.label_en} (${param.label_hi})`}{' '}
+                        <span className="text-red-600">*</span>
+                      </label>
+                      <textarea
+                        id={`de-${param.key}`}
+                        name={param.key}
+                        rows={2}
+                        required
+                        value={String(responses[param.key] ?? '')}
+                        onChange={(e) => handleFieldChange(param.key, e.target.value)}
+                        placeholder={
+                          lang === 'hi'
+                            ? 'मूल्यांकन विवरण यहाँ लिखें...'
+                            : 'Write evaluation details here...'
+                        }
+                        className="portal-textarea text-sm bg-white"
+                      />
+                    </div>
+                  ))}
+                </div>
+              </fieldset>
+
               <div>
                 <label htmlFor="de-action-officer" className="block text-sm font-semibold text-slate-700 mb-1">
                   11. आवश्यक कार्यवाही/जिम्मेदार अधिकारी <span className="text-red-600">*</span>
@@ -495,44 +550,6 @@ export function DataEntryPage({ initialSchemeId, onSaved }: DataEntryPageProps) 
             </div>
           </fieldset>
         </div>
-
-        {/* Work Monitoring & Evaluation (All Schemes) */}
-        <fieldset className="bg-white rounded-xl border border-slate-200 p-3.5 sm:p-5 shadow-xs">
-          <legend className="text-xs font-bold uppercase tracking-wider text-slate-600 px-2">
-            {lang === 'hi'
-              ? 'कार्य निगरानी एवं मूल्यांकन (Work Monitoring & Evaluation)'
-              : 'Work Monitoring & Evaluation (कार्य निगरानी एवं मूल्यांकन)'}
-          </legend>
-          <p className="text-xs text-slate-500 mt-1 mb-4">
-            {lang === 'hi'
-              ? 'सभी योजनाओं के लिए कार्य प्रगति, गुणवत्ता एवं अंतिम सत्यापन से संबंधित तीन मूल्यांकन पैरामीटर:'
-              : 'Three evaluation parameters applicable across all schemes:'}
-          </p>
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            {MONITORING_EVALUATION_PARAMETERS.map((param, idx) => (
-              <div key={param.key}>
-                <label htmlFor={`de-${param.key}`} className="block text-sm font-semibold text-slate-700 mb-1">
-                  {idx + 1}. {lang === 'hi' ? param.label_hi : `${param.label_en} (${param.label_hi})`}{' '}
-                  <span className="text-red-600">*</span>
-                </label>
-                <textarea
-                  id={`de-${param.key}`}
-                  name={param.key}
-                  rows={2}
-                  required
-                  value={String(responses[param.key] ?? '')}
-                  onChange={(e) => handleFieldChange(param.key, e.target.value)}
-                  placeholder={
-                    lang === 'hi'
-                      ? 'मूल्यांकन विवरण यहाँ लिखें...'
-                      : 'Write evaluation details here...'
-                  }
-                  className="portal-textarea text-sm"
-                />
-              </div>
-            ))}
-          </div>
-        </fieldset>
 
         {/* Additional Custom Scheme Fields (if any added via Scheme Management) */}
         {activeScheme &&

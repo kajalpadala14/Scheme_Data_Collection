@@ -27,13 +27,24 @@ export const MONITORING_EVALUATION_PARAMETERS: MonitoringEvaluationParameter[] =
 const DEFAULT_FIELDS = (schemeId: string): SchemeField[] => [
   {
     id: `${schemeId}-f2`,
-    field_key: 'admin_sanction_no_date',
-    label_en: 'Administrative Approval No. & Date',
-    label_hi: 'प्रशासकीय स्वीकृति क्रमांक एवं दिनांक',
+    field_key: 'admin_sanction_no',
+    label_en: 'Administrative Approval No.',
+    label_hi: 'प्रशासनिक स्वीकृति क्रमांक',
     field_type: 'text',
     options: [],
     required: true,
     order_index: 1,
+    section_en: 'Work Identification & Approval',
+  },
+  {
+    id: `${schemeId}-f2b`,
+    field_key: 'admin_sanction_date',
+    label_en: 'Administrative Approval Date',
+    label_hi: 'प्रशासनिक स्वीकृति दिनांक',
+    field_type: 'date',
+    options: [],
+    required: true,
+    order_index: 2,
     section_en: 'Work Identification & Approval',
   },
   {

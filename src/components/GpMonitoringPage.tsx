@@ -19,6 +19,7 @@ export function GpMonitoringPage() {
   const [gpId, setGpId] = useState(lockedGp || blockGPs[0]?.id || '');
   const [works, setWorks] = useState<WorkItem[]>([]);
   const [loading, setLoading] = useState(true);
+  const [exportingPdf, setExportingPdf] = useState(false);
 
   useEffect(() => {
     if (!lockedGp && (!gpId || !blockGPs.some((g) => g.id === gpId))) {
@@ -69,20 +70,28 @@ export function GpMonitoringPage() {
           </button>
           <button
             type="button"
-            disabled={works.length === 0}
-            onClick={() =>
-              exportWorksToPdf(
-                works,
-                schemes,
-                blocks,
-                gramPanchayats,
-                `Gram Panchayat Report – ${selectedGp?.name_en}`,
-                `GP_${selectedGp?.name_en || 'Report'}.pdf`
-              )
-            }
+            disabled={exportingPdf || works.length === 0}
+            onClick={async () => {
+              setExportingPdf(true);
+              try {
+                await exportWorksToPdf(
+                  works,
+                  schemes,
+                  blocks,
+                  gramPanchayats,
+                  `Gram Panchayat Report – ${selectedGp?.name_en}`,
+                  `GP_${selectedGp?.name_en || 'Report'}.pdf`
+                );
+              } catch (err) {
+                console.error('GP PDF export failed:', err);
+                alert(err instanceof Error ? `PDF export failed: ${err.message}` : 'PDF export failed');
+              } finally {
+                setExportingPdf(false);
+              }
+            }}
             className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-slate-800 text-white text-xs font-semibold disabled:opacity-50 cursor-pointer"
           >
-            <FileText className="w-4 h-4" /> Export GP PDF
+            <FileText className="w-4 h-4" /> {exportingPdf ? 'Generating PDF...' : 'Export GP PDF'}
           </button>
         </div>
       </div>
@@ -144,11 +153,23 @@ export function GpMonitoringPage() {
                   <span className="text-xs font-mono text-slate-500">{w.id}</span>
                   <h3 className="text-base font-bold text-slate-900">{w.work_title}</h3>
                   <p className="text-xs text-slate-500">{schemeMap.get(w.scheme_id)?.name}</p>
-                  {(w.responses?.village_name || w.responses?.work_site) && (
+                  {(w.responses?.village_name ||
+                    w.responses?.work_site ||
+                    w.responses?.admin_sanction_no ||
+                    w.responses?.admin_sanction_date ||
+                    w.responses?.admin_sanction_no_date) && (
                     <p className="text-xs text-slate-600 mt-1">
                       {[
                         w.responses?.village_name ? `ग्राम: ${String(w.responses.village_name)}` : '',
                         w.responses?.work_site ? `कार्य स्थल: ${String(w.responses.work_site)}` : '',
+                        w.responses?.admin_sanction_no
+                          ? `प्रशासनिक स्वीकृति क्रमांक: ${String(w.responses.admin_sanction_no)}`
+                          : '',
+                        w.responses?.admin_sanction_date || w.responses?.admin_sanction_no_date
+                          ? `प्रशासनिक स्वीकृति दिनांक: ${String(
+                              w.responses?.admin_sanction_date || w.responses?.admin_sanction_no_date
+                            )}`
+                          : '',
                       ]
                         .filter(Boolean)
                         .join(' • ')}

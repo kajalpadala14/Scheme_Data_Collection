@@ -21,51 +21,164 @@ function esc(val: unknown): string {
     .replace(/"/g, '&quot;');
 }
 
-async function renderHtmlToPdf(htmlContent: string, filename: string) {
-  const container = document.createElement('div');
-  container.style.position = 'fixed';
-  container.style.left = '-10000px';
-  container.style.top = '0';
-  container.style.width = '1120px';
-  container.style.background = '#ffffff';
-  container.style.color = '#0f172a';
-  container.style.padding = '24px';
-  container.style.fontFamily = "'Inter', 'Noto Sans Devanagari', sans-serif";
-  container.innerHTML = htmlContent;
-  document.body.appendChild(container);
+async function captureHtmlInIsolatedIframe(htmlContent: string, widthPx = 1120): Promise<HTMLCanvasElement> {
+  const iframe = document.createElement('iframe');
+  iframe.style.position = 'fixed';
+  iframe.style.left = '-10000px';
+  iframe.style.top = '0';
+  iframe.style.width = `${widthPx}px`;
+  iframe.style.height = '900px';
+  iframe.style.border = '0';
+  iframe.style.opacity = '0';
+  iframe.style.pointerEvents = 'none';
+  document.body.appendChild(iframe);
 
   try {
-    const canvas = await html2canvas(container, {
-      scale: 2,
-      backgroundColor: '#ffffff',
-      useCORS: true,
-    });
-
-    const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
-    const pageWidth = doc.internal.pageSize.getWidth();
-    const pageHeight = doc.internal.pageSize.getHeight();
-    const margin = 8;
-    const imgWidth = pageWidth - margin * 2;
-    const imgHeight = (canvas.height * imgWidth) / canvas.width;
-
-    const imgData = canvas.toDataURL('image/png');
-    let heightLeft = imgHeight;
-    let position = margin;
-
-    doc.addImage(imgData, 'PNG', margin, position, imgWidth, imgHeight);
-    heightLeft -= pageHeight - margin * 2;
-
-    while (heightLeft > 0) {
-      position = heightLeft - imgHeight + margin;
-      doc.addPage();
-      doc.addImage(imgData, 'PNG', margin, position, imgWidth, imgHeight);
-      heightLeft -= pageHeight - margin * 2;
+    const iframeDoc = iframe.contentDocument || iframe.contentWindow?.document;
+    if (!iframeDoc) {
+      throw new Error('Unable to initialize PDF render frame.');
     }
 
-    doc.save(filename);
-  } finally {
-    document.body.removeChild(container);
+    iframeDoc.open();
+    iframeDoc.write(`<!doctype html>
+<html lang="hi">
+<head>
+<meta charset="UTF-8" />
+<style>
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: #ffffff;
+    color: #0f172a;
+    font-family: 'Noto Sans Devanagari', 'Inter', Arial, sans-serif;
+    width: ${widthPx}px;
   }
+  .pdf-page {
+    padding: 20px 24px;
+    background: #ffffff;
+    color: #0f172a;
+    width: ${widthPx}px;
+  }
+  table { border-collapse: collapse; width: 100%; }
+  th, td { word-break: break-word; overflow-wrap: anywhere; }
+</style>
+</head>
+<body>
+  <div class="pdf-page">${htmlContent}</div>
+</body>
+</html>`);
+    iframeDoc.close();
+
+    // Wait briefly for Devanagari / Inter fonts if already cached by the browser
+    if (iframeDoc.fonts?.ready) {
+      await Promise.race([
+        iframeDoc.fonts.ready,
+        new Promise((resolve) => setTimeout(resolve, 1200)),
+      ]);
+    }
+
+    const target = iframeDoc.querySelector('.pdf-page') as HTMLElement | null;
+    if (!target) {
+      throw new Error('PDF page container missing.');
+    }
+
+    return await html2canvas(target, {
+      scale: 1.5,
+      backgroundColor: '#ffffff',
+      useCORS: true,
+      logging: false,
+      windowWidth: widthPx,
+    });
+  } finally {
+    document.body.removeChild(iframe);
+  }
+}
+
+function appendCanvasToPdf(doc: jsPDF, canvas: HTMLCanvasElement, isFirstPage: boolean) {
+  const pageWidth = doc.internal.pageSize.getWidth();
+  const pageHeight = doc.internal.pageSize.getHeight();
+  const margin = 8;
+  const maxContentWidth = pageWidth - margin * 2;
+  const maxContentHeight = pageHeight - margin * 2;
+
+  let imgWidth = maxContentWidth;
+  let imgHeight = (canvas.height * imgWidth) / canvas.width;
+
+  if (imgHeight > maxContentHeight) {
+    const ratio = maxContentHeight / imgHeight;
+    imgHeight = maxContentHeight;
+    imgWidth = imgWidth * ratio;
+  }
+
+  const xOffset = margin + (maxContentWidth - imgWidth) / 2;
+  const imgData = canvas.toDataURL('image/jpeg', 0.94);
+
+  if (!isFirstPage) {
+    doc.addPage();
+  }
+  doc.addImage(imgData, 'JPEG', xOffset, margin, imgWidth, imgHeight);
+}
+
+interface PaginatedPdfOptions {
+  headerHtml: string;
+  tableHeadHtml: string;
+  rowHtmlList: string[];
+  tableFootHtml?: string;
+  tableStyle?: string;
+  rowsPerPage?: number;
+  widthPx?: number;
+  filename: string;
+}
+
+async function renderPaginatedTableToPdf({
+  headerHtml,
+  tableHeadHtml,
+  rowHtmlList,
+  tableFootHtml = '',
+  tableStyle = 'width:100%;border-collapse:collapse;font-size:11px;',
+  rowsPerPage = 16,
+  widthPx = 1120,
+  filename,
+}: PaginatedPdfOptions) {
+  const chunks: string[][] = [];
+  if (rowHtmlList.length === 0) {
+    chunks.push([]);
+  } else {
+    for (let i = 0; i < rowHtmlList.length; i += rowsPerPage) {
+      chunks.push(rowHtmlList.slice(i, i + rowsPerPage));
+    }
+  }
+
+  const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
+  const totalPages = chunks.length;
+
+  for (let pageIdx = 0; pageIdx < totalPages; pageIdx++) {
+    const isFirst = pageIdx === 0;
+    const isLast = pageIdx === totalPages - 1;
+    const pageRows = chunks[pageIdx].join('');
+    const emptyRow =
+      chunks[pageIdx].length === 0
+        ? '<tr><td colspan="20" style="border:1px solid #cbd5e1;padding:12px;text-align:center;color:#64748b;">कोई डेटा उपलब्ध नहीं है (No data available)</td></tr>'
+        : '';
+
+    const pageHtml = `
+      ${isFirst ? headerHtml : ''}
+      <table style="${tableStyle}">
+        <thead>${tableHeadHtml}</thead>
+        <tbody>${pageRows || emptyRow}</tbody>
+        ${isLast && tableFootHtml ? `<tfoot>${tableFootHtml}</tfoot>` : ''}
+      </table>
+      <div style="margin-top:8px;text-align:right;font-size:10px;color:#64748b;">
+        पृष्ठ ${pageIdx + 1} / ${totalPages}
+      </div>
+    `;
+
+    const canvas = await captureHtmlInIsolatedIframe(pageHtml, widthPx);
+    appendCanvasToPdf(doc, canvas, isFirst);
+  }
+
+  doc.save(filename);
 }
 
 function buildRows(
@@ -84,13 +197,12 @@ function buildRows(
     'कार्य का नाम': w.work_title,
     'ग्राम का नाम': respStr(w, 'village_name') || '-',
     'कार्य स्थल': respStr(w, 'work_site', 'implementing_agency') || '-',
-    'प्रशासकीय स्वीकृति क्रमांक एवं दिनांक': respStr(w, 'admin_sanction_no_date', 'sanction_order_no') || '-',
+    'प्रशासनिक स्वीकृति क्रमांक': respStr(w, 'admin_sanction_no', 'sanction_order_no') || '-',
+    'प्रशासनिक स्वीकृति दिनांक': respStr(w, 'admin_sanction_date', 'admin_sanction_no_date', 'sanction_date') || '-',
     'कार्य प्रारंभ करने की तिथि': respStr(w, 'work_start_date', 'sanction_date') || '-',
     'कार्य की वर्तमान स्थिति': w.status,
     'पिछले 15 दिनों में भौतिक प्रगति (हाँ/नहीं)': respStr(w, 'physical_progress_15_days') || '-',
-    'प्रगति नहीं होने/विलंब का सटीक कारण': respStr(w, 'delay_reason', 'field_remarks') || '-',
-    'आवश्यक कार्यवाही/जिम्मेदार अधिकारी': respStr(w, 'required_action_officer') || '-',
-    'पूर्णता की लक्ष्य तिथि': respStr(w, 'target_completion_date') || '-',
+    'प्रगति नहीं होने/मंद का सटीक कारण': respStr(w, 'delay_reason', 'field_remarks') || '-',
     'कार्य प्रगति मूल्यांकन (भौतिक सत्यापन)':
       [respStr(w, 'work_progress_evaluation'), respStr(w, 'work_progress_evaluation_remark')]
         .filter(Boolean)
@@ -103,6 +215,8 @@ function buildRows(
       [respStr(w, 'final_evaluation'), respStr(w, 'final_evaluation_remark')]
         .filter(Boolean)
         .join(' — ') || '-',
+    'आवश्यक कार्यवाही/जिम्मेदार अधिकारी': respStr(w, 'required_action_officer') || '-',
+    'पूर्णता की लक्ष्य तिथि': respStr(w, 'target_completion_date') || '-',
     'फोटोग्राफ (जियोटैग)': w.attachments?.length ? `हाँ (${w.attachments.length})` : 'नहीं (0)',
     'Work ID': w.id,
     'योजना (Scheme)': schemeMap.get(w.scheme_id) || w.scheme_id,
@@ -135,63 +249,69 @@ export async function exportWorksToPdf(
 ) {
   const gpMap = new Map(gramPanchayats.map((g) => [g.id, g.name_hi || g.name_en]));
 
-  const rowsHtml = works
-    .map(
-      (w, idx) => `
+  const rowHtmlList = works.map(
+    (w, idx) => `
       <tr style="background:${idx % 2 === 0 ? '#ffffff' : '#f8fafc'};">
-        <td style="border:1px solid #cbd5e1;padding:6px;text-align:center;">${idx + 1}</td>
-        <td style="border:1px solid #cbd5e1;padding:6px;">${esc(gpMap.get(w.gram_panchayat_id) || w.gram_panchayat_id)}</td>
-        <td style="border:1px solid #cbd5e1;padding:6px;font-weight:600;">${esc(w.work_title)}</td>
-        <td style="border:1px solid #cbd5e1;padding:6px;">${esc(respStr(w, 'village_name') || '—')}</td>
-        <td style="border:1px solid #cbd5e1;padding:6px;">${esc(respStr(w, 'work_site', 'implementing_agency') || '—')}</td>
-        <td style="border:1px solid #cbd5e1;padding:6px;">${esc(respStr(w, 'admin_sanction_no_date', 'sanction_order_no') || '—')}</td>
-        <td style="border:1px solid #cbd5e1;padding:6px;">${esc(respStr(w, 'work_start_date', 'sanction_date') || '—')}</td>
-        <td style="border:1px solid #cbd5e1;padding:6px;">${esc(w.status)}</td>
-        <td style="border:1px solid #cbd5e1;padding:6px;">${esc(respStr(w, 'physical_progress_15_days') || '—')}</td>
-        <td style="border:1px solid #cbd5e1;padding:6px;">${esc(respStr(w, 'delay_reason', 'field_remarks') || '—')}</td>
-        <td style="border:1px solid #cbd5e1;padding:6px;">${esc(respStr(w, 'required_action_officer') || '—')}</td>
-        <td style="border:1px solid #cbd5e1;padding:6px;">${esc(respStr(w, 'target_completion_date') || '—')}</td>
-        <td style="border:1px solid #cbd5e1;padding:6px;">${esc([respStr(w, 'work_progress_evaluation'), respStr(w, 'work_progress_evaluation_remark')].filter(Boolean).join(' — ') || '—')}</td>
-        <td style="border:1px solid #cbd5e1;padding:6px;">${esc([respStr(w, 'quality_evaluation'), respStr(w, 'quality_evaluation_remark')].filter(Boolean).join(' — ') || '—')}</td>
-        <td style="border:1px solid #cbd5e1;padding:6px;">${esc([respStr(w, 'final_evaluation'), respStr(w, 'final_evaluation_remark')].filter(Boolean).join(' — ') || '—')}</td>
-        <td style="border:1px solid #cbd5e1;padding:6px;text-align:center;">${w.attachments?.length ? `हाँ (${w.attachments.length})` : 'नहीं (0)'}</td>
+        <td style="border:1px solid #cbd5e1;padding:5px;text-align:center;">${idx + 1}</td>
+        <td style="border:1px solid #cbd5e1;padding:5px;">${esc(gpMap.get(w.gram_panchayat_id) || w.gram_panchayat_id)}</td>
+        <td style="border:1px solid #cbd5e1;padding:5px;font-weight:600;">${esc(w.work_title)}</td>
+        <td style="border:1px solid #cbd5e1;padding:5px;">${esc(respStr(w, 'village_name') || '—')}</td>
+        <td style="border:1px solid #cbd5e1;padding:5px;">${esc(respStr(w, 'work_site', 'implementing_agency') || '—')}</td>
+        <td style="border:1px solid #cbd5e1;padding:5px;">${esc(respStr(w, 'admin_sanction_no', 'sanction_order_no') || '—')}</td>
+        <td style="border:1px solid #cbd5e1;padding:5px;">${esc(respStr(w, 'admin_sanction_date', 'admin_sanction_no_date', 'sanction_date') || '—')}</td>
+        <td style="border:1px solid #cbd5e1;padding:5px;">${esc(respStr(w, 'work_start_date', 'sanction_date') || '—')}</td>
+        <td style="border:1px solid #cbd5e1;padding:5px;">${esc(w.status)}</td>
+        <td style="border:1px solid #cbd5e1;padding:5px;">${esc(respStr(w, 'physical_progress_15_days') || '—')}</td>
+        <td style="border:1px solid #cbd5e1;padding:5px;">${esc(respStr(w, 'delay_reason', 'field_remarks') || '—')}</td>
+        <td style="border:1px solid #cbd5e1;padding:5px;">${esc([respStr(w, 'work_progress_evaluation'), respStr(w, 'work_progress_evaluation_remark')].filter(Boolean).join(' — ') || '—')}</td>
+        <td style="border:1px solid #cbd5e1;padding:5px;">${esc([respStr(w, 'quality_evaluation'), respStr(w, 'quality_evaluation_remark')].filter(Boolean).join(' — ') || '—')}</td>
+        <td style="border:1px solid #cbd5e1;padding:5px;">${esc([respStr(w, 'final_evaluation'), respStr(w, 'final_evaluation_remark')].filter(Boolean).join(' — ') || '—')}</td>
+        <td style="border:1px solid #cbd5e1;padding:5px;">${esc(respStr(w, 'required_action_officer') || '—')}</td>
+        <td style="border:1px solid #cbd5e1;padding:5px;">${esc(respStr(w, 'target_completion_date') || '—')}</td>
+        <td style="border:1px solid #cbd5e1;padding:5px;text-align:center;">${w.attachments?.length ? `हाँ (${w.attachments.length})` : 'नहीं (0)'}</td>
       </tr>`
-    )
-    .join('');
+  );
 
-  const html = `
-    <div style="margin-bottom:12px;">
-      <h2 style="margin:0;font-size:18px;font-weight:700;color:#0f172a;">${esc(title)}</h2>
-      <p style="margin:4px 0 0;font-size:12px;color:#475569;">
+  const headerHtml = `
+    <div style="margin-bottom:10px;">
+      <h2 style="margin:0;font-size:17px;font-weight:700;color:#0f172a;">${esc(title)}</h2>
+      <p style="margin:4px 0 0;font-size:11px;color:#475569;">
         Generated: ${esc(new Date().toLocaleString())} | कुल कार्य: ${works.length}
       </p>
     </div>
-    <table style="width:100%;border-collapse:collapse;font-size:11px;">
-      <thead>
-        <tr style="background:#1e3a8a;color:#ffffff;">
-          <th style="border:1px solid #1e3a8a;padding:7px;">क्र.</th>
-          <th style="border:1px solid #1e3a8a;padding:7px;">ग्राम पंचायत</th>
-          <th style="border:1px solid #1e3a8a;padding:7px;">कार्य का नाम</th>
-          <th style="border:1px solid #1e3a8a;padding:7px;">ग्राम</th>
-          <th style="border:1px solid #1e3a8a;padding:7px;">कार्य स्थल</th>
-          <th style="border:1px solid #1e3a8a;padding:7px;">प्रशासकीय स्वीकृति</th>
-          <th style="border:1px solid #1e3a8a;padding:7px;">प्रारंभ तिथि</th>
-          <th style="border:1px solid #1e3a8a;padding:7px;">वर्तमान स्थिति</th>
-          <th style="border:1px solid #1e3a8a;padding:7px;">15 दिन प्रगति</th>
-          <th style="border:1px solid #1e3a8a;padding:7px;">विलंब कारण</th>
-          <th style="border:1px solid #1e3a8a;padding:7px;">जिम्मेदार अधिकारी</th>
-          <th style="border:1px solid #1e3a8a;padding:7px;">लक्ष्य तिथि</th>
-          <th style="border:1px solid #1e3a8a;padding:7px;">कार्य प्रगति मूल्यांकन</th>
-          <th style="border:1px solid #1e3a8a;padding:7px;">गुणवत्ता मूल्यांकन</th>
-          <th style="border:1px solid #1e3a8a;padding:7px;">अंतिम मूल्यांकन</th>
-          <th style="border:1px solid #1e3a8a;padding:7px;">फोटोग्राफ</th>
-        </tr>
-      </thead>
-      <tbody>${rowsHtml}</tbody>
-    </table>
   `;
 
-  await renderHtmlToPdf(html, filename);
+  const tableHeadHtml = `
+    <tr style="background:#1e3a8a;color:#ffffff;">
+      <th style="border:1px solid #1e3a8a;padding:6px;">क्र.</th>
+      <th style="border:1px solid #1e3a8a;padding:6px;">ग्राम पंचायत</th>
+      <th style="border:1px solid #1e3a8a;padding:6px;">कार्य का नाम</th>
+      <th style="border:1px solid #1e3a8a;padding:6px;">ग्राम</th>
+      <th style="border:1px solid #1e3a8a;padding:6px;">कार्य स्थल</th>
+      <th style="border:1px solid #1e3a8a;padding:6px;">स्वीकृति क्रमांक</th>
+      <th style="border:1px solid #1e3a8a;padding:6px;">स्वीकृति दिनांक</th>
+      <th style="border:1px solid #1e3a8a;padding:6px;">प्रारंभ तिथि</th>
+      <th style="border:1px solid #1e3a8a;padding:6px;">वर्तमान स्थिति</th>
+      <th style="border:1px solid #1e3a8a;padding:6px;">15 दिन प्रगति</th>
+      <th style="border:1px solid #1e3a8a;padding:6px;">विलंब कारण</th>
+      <th style="border:1px solid #1e3a8a;padding:6px;">कार्य प्रगति मूल्यांकन</th>
+      <th style="border:1px solid #1e3a8a;padding:6px;">गुणवत्ता मूल्यांकन</th>
+      <th style="border:1px solid #1e3a8a;padding:6px;">अंतिम मूल्यांकन</th>
+      <th style="border:1px solid #1e3a8a;padding:6px;">जिम्मेदार अधिकारी</th>
+      <th style="border:1px solid #1e3a8a;padding:6px;">लक्ष्य तिथि</th>
+      <th style="border:1px solid #1e3a8a;padding:6px;">फोटोग्राफ</th>
+    </tr>
+  `;
+
+  await renderPaginatedTableToPdf({
+    headerHtml,
+    tableHeadHtml,
+    rowHtmlList,
+    tableStyle: 'width:100%;border-collapse:collapse;font-size:10px;',
+    rowsPerPage: 12,
+    widthPx: 1280,
+    filename,
+  });
 }
 
 export interface ConsolidatedSummaryRow {
@@ -247,9 +367,8 @@ export async function exportConsolidatedToPdf(
     { total: 0, completed: 0, ongoing: 0, notStarted: 0, onHold: 0 }
   );
 
-  const rowsHtml = rows
-    .map(
-      (r, idx) => `
+  const rowHtmlList = rows.map(
+    (r, idx) => `
       <tr style="background:${idx % 2 === 0 ? '#ffffff' : '#f8fafc'};">
         <td style="border:1px solid #cbd5e1;padding:7px;text-align:center;">${esc(r.srNo)}</td>
         <td style="border:1px solid #cbd5e1;padding:7px;font-weight:600;">${esc(r.schemeNameHi)}</td>
@@ -261,10 +380,9 @@ export async function exportConsolidatedToPdf(
         <td style="border:1px solid #cbd5e1;padding:7px;text-align:center;">${r.notStarted}</td>
         <td style="border:1px solid #cbd5e1;padding:7px;text-align:center;color:#b45309;font-weight:600;">${r.onHold}</td>
       </tr>`
-    )
-    .join('');
+  );
 
-  const html = `
+  const headerHtml = `
     <div style="margin-bottom:12px;">
       <h2 style="margin:0;font-size:18px;font-weight:700;color:#0f172a;">
         जिला पंचायत दंतेवाड़ा – जनपद पंचायतवार / ग्राम पंचायतवार समेकित विवरण
@@ -273,35 +391,42 @@ export async function exportConsolidatedToPdf(
         जनपद पंचायत / ब्लॉक: ${esc(blockLabel)} | Generated: ${esc(new Date().toLocaleString())}
       </p>
     </div>
-    <table style="width:100%;border-collapse:collapse;font-size:12px;">
-      <thead>
-        <tr style="background:#1e3a8a;color:#ffffff;">
-          <th style="border:1px solid #1e3a8a;padding:8px;">क्र.</th>
-          <th style="border:1px solid #1e3a8a;padding:8px;text-align:left;">योजना का नाम</th>
-          <th style="border:1px solid #1e3a8a;padding:8px;text-align:left;">जनपद पंचायत / ब्लॉक</th>
-          <th style="border:1px solid #1e3a8a;padding:8px;text-align:left;">ग्राम पंचायत का नाम</th>
-          <th style="border:1px solid #1e3a8a;padding:8px;">कुल स्वीकृत कार्य</th>
-          <th style="border:1px solid #1e3a8a;padding:8px;">पूर्ण कार्य</th>
-          <th style="border:1px solid #1e3a8a;padding:8px;">प्रगतिरत कार्य</th>
-          <th style="border:1px solid #1e3a8a;padding:8px;">अप्रारंभ कार्य</th>
-          <th style="border:1px solid #1e3a8a;padding:8px;">विलंबित/रुके हुये कार्य</th>
-        </tr>
-      </thead>
-      <tbody>${rowsHtml}</tbody>
-      <tfoot>
-        <tr style="background:#f1f5f9;font-weight:700;">
-          <td colspan="4" style="border:1px solid #cbd5e1;padding:8px;text-align:right;">कुल योग (Total)</td>
-          <td style="border:1px solid #cbd5e1;padding:8px;text-align:center;">${totals.total}</td>
-          <td style="border:1px solid #cbd5e1;padding:8px;text-align:center;color:#15803d;">${totals.completed}</td>
-          <td style="border:1px solid #cbd5e1;padding:8px;text-align:center;color:#1d4ed8;">${totals.ongoing}</td>
-          <td style="border:1px solid #cbd5e1;padding:8px;text-align:center;">${totals.notStarted}</td>
-          <td style="border:1px solid #cbd5e1;padding:8px;text-align:center;color:#b45309;">${totals.onHold}</td>
-        </tr>
-      </tfoot>
-    </table>
   `;
 
-  await renderHtmlToPdf(html, filename);
+  const tableHeadHtml = `
+    <tr style="background:#1e3a8a;color:#ffffff;">
+      <th style="border:1px solid #1e3a8a;padding:8px;">क्र.</th>
+      <th style="border:1px solid #1e3a8a;padding:8px;text-align:left;">योजना का नाम</th>
+      <th style="border:1px solid #1e3a8a;padding:8px;text-align:left;">जनपद पंचायत / ब्लॉक</th>
+      <th style="border:1px solid #1e3a8a;padding:8px;text-align:left;">ग्राम पंचायत का नाम</th>
+      <th style="border:1px solid #1e3a8a;padding:8px;">कुल स्वीकृत कार्य</th>
+      <th style="border:1px solid #1e3a8a;padding:8px;">पूर्ण कार्य</th>
+      <th style="border:1px solid #1e3a8a;padding:8px;">प्रगतिरत कार्य</th>
+      <th style="border:1px solid #1e3a8a;padding:8px;">अप्रारंभ कार्य</th>
+      <th style="border:1px solid #1e3a8a;padding:8px;">विलंबित/रुके हुये कार्य</th>
+    </tr>
+  `;
+
+  const tableFootHtml = `
+    <tr style="background:#f1f5f9;font-weight:700;">
+      <td colspan="4" style="border:1px solid #cbd5e1;padding:8px;text-align:right;">कुल योग (Total)</td>
+      <td style="border:1px solid #cbd5e1;padding:8px;text-align:center;">${totals.total}</td>
+      <td style="border:1px solid #cbd5e1;padding:8px;text-align:center;color:#15803d;">${totals.completed}</td>
+      <td style="border:1px solid #cbd5e1;padding:8px;text-align:center;color:#1d4ed8;">${totals.ongoing}</td>
+      <td style="border:1px solid #cbd5e1;padding:8px;text-align:center;">${totals.notStarted}</td>
+      <td style="border:1px solid #cbd5e1;padding:8px;text-align:center;color:#b45309;">${totals.onHold}</td>
+    </tr>
+  `;
+
+  await renderPaginatedTableToPdf({
+    headerHtml,
+    tableHeadHtml,
+    rowHtmlList,
+    tableFootHtml,
+    tableStyle: 'width:100%;border-collapse:collapse;font-size:12px;',
+    rowsPerPage: 18,
+    filename,
+  });
 }
 
 export function exportBlockMonitoringToExcel(
@@ -374,9 +499,8 @@ export async function exportBlockMonitoringToPdf(
     { total: 0, ongoing: 0, completed: 0, pending: 0, photos: 0 }
   );
 
-  const rowsHtml = gpStats
-    .map(
-      (r, idx) => `
+  const rowHtmlList = gpStats.map(
+    (r, idx) => `
       <tr style="background:${idx % 2 === 0 ? '#ffffff' : '#f8fafc'};">
         <td style="border:1px solid #cbd5e1;padding:6px;text-align:center;">${r.srNo}</td>
         <td style="border:1px solid #cbd5e1;padding:6px;font-weight:600;">${esc(r.gpLabel)}</td>
@@ -386,10 +510,9 @@ export async function exportBlockMonitoringToPdf(
         <td style="border:1px solid #cbd5e1;padding:6px;text-align:center;color:#b45309;">${r.pending}</td>
         <td style="border:1px solid #cbd5e1;padding:6px;text-align:center;">${r.photos}</td>
       </tr>`
-    )
-    .join('');
+  );
 
-  const html = `
+  const headerHtml = `
     <div style="margin-bottom:12px;">
       <h2 style="margin:0;font-size:18px;font-weight:700;color:#0f172a;">
         Block Monitoring Report – ${esc(block.name_en)} (${esc(block.name_hi)})
@@ -398,31 +521,38 @@ export async function exportBlockMonitoringToPdf(
         Gram Panchayats: ${blockGPs.length} | Total Works: ${works.length} | Generated: ${esc(new Date().toLocaleString())}
       </p>
     </div>
-    <table style="width:100%;border-collapse:collapse;font-size:12px;">
-      <thead>
-        <tr style="background:#1e3a8a;color:#ffffff;">
-          <th style="border:1px solid #1e3a8a;padding:7px;">क्र.</th>
-          <th style="border:1px solid #1e3a8a;padding:7px;text-align:left;">Gram Panchayat</th>
-          <th style="border:1px solid #1e3a8a;padding:7px;">Total Works</th>
-          <th style="border:1px solid #1e3a8a;padding:7px;">Ongoing</th>
-          <th style="border:1px solid #1e3a8a;padding:7px;">Completed</th>
-          <th style="border:1px solid #1e3a8a;padding:7px;">Pending / On Hold</th>
-          <th style="border:1px solid #1e3a8a;padding:7px;">Photos</th>
-        </tr>
-      </thead>
-      <tbody>${rowsHtml}</tbody>
-      <tfoot>
-        <tr style="background:#f1f5f9;font-weight:700;">
-          <td colspan="2" style="border:1px solid #cbd5e1;padding:7px;text-align:right;">Total</td>
-          <td style="border:1px solid #cbd5e1;padding:7px;text-align:center;">${totals.total}</td>
-          <td style="border:1px solid #cbd5e1;padding:7px;text-align:center;color:#1d4ed8;">${totals.ongoing}</td>
-          <td style="border:1px solid #cbd5e1;padding:7px;text-align:center;color:#15803d;">${totals.completed}</td>
-          <td style="border:1px solid #cbd5e1;padding:7px;text-align:center;color:#b45309;">${totals.pending}</td>
-          <td style="border:1px solid #cbd5e1;padding:7px;text-align:center;">${totals.photos}</td>
-        </tr>
-      </tfoot>
-    </table>
   `;
 
-  await renderHtmlToPdf(html, filename || `Block_${block.name_en}_Report.pdf`);
+  const tableHeadHtml = `
+    <tr style="background:#1e3a8a;color:#ffffff;">
+      <th style="border:1px solid #1e3a8a;padding:7px;">क्र.</th>
+      <th style="border:1px solid #1e3a8a;padding:7px;text-align:left;">Gram Panchayat</th>
+      <th style="border:1px solid #1e3a8a;padding:7px;">Total Works</th>
+      <th style="border:1px solid #1e3a8a;padding:7px;">Ongoing</th>
+      <th style="border:1px solid #1e3a8a;padding:7px;">Completed</th>
+      <th style="border:1px solid #1e3a8a;padding:7px;">Pending / On Hold</th>
+      <th style="border:1px solid #1e3a8a;padding:7px;">Photos</th>
+    </tr>
+  `;
+
+  const tableFootHtml = `
+    <tr style="background:#f1f5f9;font-weight:700;">
+      <td colspan="2" style="border:1px solid #cbd5e1;padding:7px;text-align:right;">Total</td>
+      <td style="border:1px solid #cbd5e1;padding:7px;text-align:center;">${totals.total}</td>
+      <td style="border:1px solid #cbd5e1;padding:7px;text-align:center;color:#1d4ed8;">${totals.ongoing}</td>
+      <td style="border:1px solid #cbd5e1;padding:7px;text-align:center;color:#15803d;">${totals.completed}</td>
+      <td style="border:1px solid #cbd5e1;padding:7px;text-align:center;color:#b45309;">${totals.pending}</td>
+      <td style="border:1px solid #cbd5e1;padding:7px;text-align:center;">${totals.photos}</td>
+    </tr>
+  `;
+
+  await renderPaginatedTableToPdf({
+    headerHtml,
+    tableHeadHtml,
+    rowHtmlList,
+    tableFootHtml,
+    tableStyle: 'width:100%;border-collapse:collapse;font-size:12px;',
+    rowsPerPage: 20,
+    filename: filename || `Block_${block.name_en}_Report.pdf`,
+  });
 }

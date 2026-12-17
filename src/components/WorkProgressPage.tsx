@@ -396,11 +396,23 @@ export function WorkProgressPage({
                   </td>
                   <td data-label="Work Title">
                     <div className="font-medium text-slate-900">{w.work_title}</div>
-                    {(w.responses?.village_name || w.responses?.work_site) && (
+                    {(w.responses?.village_name ||
+                      w.responses?.work_site ||
+                      w.responses?.admin_sanction_no ||
+                      w.responses?.admin_sanction_date ||
+                      w.responses?.admin_sanction_no_date) && (
                       <div className="text-xs text-slate-500 mt-0.5">
                         {[
                           w.responses?.village_name ? `ग्राम: ${String(w.responses.village_name)}` : '',
                           w.responses?.work_site ? `स्थल: ${String(w.responses.work_site)}` : '',
+                          w.responses?.admin_sanction_no
+                            ? `स्वीकृति क्र.: ${String(w.responses.admin_sanction_no)}`
+                            : '',
+                          w.responses?.admin_sanction_date || w.responses?.admin_sanction_no_date
+                            ? `स्वीकृति दि.: ${String(
+                                w.responses?.admin_sanction_date || w.responses?.admin_sanction_no_date
+                              )}`
+                            : '',
                         ]
                           .filter(Boolean)
                           .join(' • ')}
@@ -575,7 +587,8 @@ export function WorkProgressPage({
                       const coreFields: { key: string; label: string; type?: 'text' | 'textarea' | 'yesno' | 'select'; options?: string[] }[] = [
                         { key: 'village_name', label: 'ग्राम का नाम' },
                         { key: 'work_site', label: 'कार्य स्थल' },
-                        { key: 'admin_sanction_no_date', label: 'प्रशासकीय स्वीकृति क्रमांक एवं दिनांक' },
+                        { key: 'admin_sanction_no', label: 'प्रशासनिक स्वीकृति क्रमांक' },
+                        { key: 'admin_sanction_date', label: 'प्रशासनिक स्वीकृति दिनांक' },
                         { key: 'work_start_date', label: 'कार्य प्रारंभ करने की तिथि' },
                         { key: 'physical_progress_15_days', label: 'पिछले 15 दिनों में भौतिक प्रगति (हाँ/नहीं)', type: 'yesno' },
                         { key: 'delay_reason', label: 'प्रगति नहीं होने/विलंब का सटीक कारण', type: 'textarea' },
@@ -596,6 +609,7 @@ export function WorkProgressPage({
                       const seen = new Set<string>([
                         'gp_name',
                         'gram_panchayat_name',
+                        'admin_sanction_no_date',
                         'work_evaluation',
                         'work_progress_evaluation_remark',
                         'quality_evaluation_remark',
@@ -731,7 +745,8 @@ export function WorkProgressPage({
                   const coreFields: { key: string; label: string }[] = [
                     { key: 'village_name', label: 'ग्राम का नाम' },
                     { key: 'work_site', label: 'कार्य स्थल' },
-                    { key: 'admin_sanction_no_date', label: 'प्रशासकीय स्वीकृति क्रमांक एवं दिनांक' },
+                    { key: 'admin_sanction_no', label: 'प्रशासनिक स्वीकृति क्रमांक' },
+                    { key: 'admin_sanction_date', label: 'प्रशासनिक स्वीकृति दिनांक' },
                     { key: 'work_start_date', label: 'कार्य प्रारंभ करने की तिथि' },
                     { key: 'physical_progress_15_days', label: 'पिछले 15 दिनों में भौतिक प्रगति (हाँ/नहीं)' },
                     { key: 'delay_reason', label: 'प्रगति नहीं होने/विलंब का सटीक कारण' },
@@ -754,6 +769,7 @@ export function WorkProgressPage({
                   const seen = new Set<string>([
                     'gp_name',
                     'gram_panchayat_name',
+                    'admin_sanction_no_date',
                     'work_evaluation',
                     'work_progress_evaluation_remark',
                     'quality_evaluation_remark',

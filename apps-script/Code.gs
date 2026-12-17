@@ -166,7 +166,7 @@ function initSchemaAndSeed_(ss) {
 }
 
 /**
- * Sync all active works into the user-facing 12-column DATA_Collection tab.
+ * Sync all active works into the user-facing 16-column DATA_Collection tab.
  */
 function syncDataCollectionTab_(ss) {
   const sheet = ss.getSheetByName(DATA_COLLECTION_SHEET);
@@ -175,10 +175,10 @@ function syncDataCollectionTab_(ss) {
   const works = readTable_(ss, 'works').filter((w) => !(w.is_deleted === true || w.is_deleted === 'true'));
   const atts = readTable_(ss, 'attachments');
 
-  // Preserve Row 1 header, clear rows 2+
+  // Preserve Row 1 header, clear rows 2+ (16 columns: A to P)
   const lastRow = sheet.getLastRow();
   if (lastRow > 1) {
-    sheet.getRange(2, 1, lastRow - 1, 12).clearContent();
+    sheet.getRange(2, 1, lastRow - 1, 16).clearContent();
   }
 
   works.forEach((w, idx) => {
@@ -187,16 +187,20 @@ function syncDataCollectionTab_(ss) {
     const workPhotos = atts.filter((a) => a.work_id === w.id).map((a) => a.url);
     const gpDisplay = resp.gp_name || resp.gram_panchayat_name || w.gram_panchayat_id;
 
-    sheet.getRange(idx + 2, 1, 1, 12).setValues([[
+    sheet.getRange(idx + 2, 1, 1, 16).setValues([[
       idx + 1,
       gpDisplay,
       w.work_title,
       resp.work_site || '',
-      resp.admin_sanction_no_date || '',
+      resp.admin_sanction_no || '',
+      resp.admin_sanction_date || resp.admin_sanction_no_date || '',
       resp.work_start_date || '',
       w.status || '',
       resp.physical_progress_15_days || '',
       resp.delay_reason || '',
+      resp.work_progress_evaluation || '',
+      resp.quality_evaluation || '',
+      resp.final_evaluation || '',
       resp.required_action_officer || '',
       resp.target_completion_date || '',
       workPhotos.length ? workPhotos.join('\n') : 'नहीं',
