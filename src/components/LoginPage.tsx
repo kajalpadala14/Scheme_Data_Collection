@@ -2,14 +2,6 @@ import React, { useState } from 'react';
 import { Building2, Globe, Lock, ShieldCheck, User } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 
-const QUICK_ACCOUNTS = [
-  { label: 'District Admin', userId: 'admin', pass: 'Admin@123' },
-  { label: 'Dantewada Block', userId: 'block_dantewada', pass: 'Dantewada@123' },
-  { label: 'Geedam Block', userId: 'block_geedam', pass: 'Geedam@123' },
-  { label: 'Katekalyan Block', userId: 'block_katekalyan', pass: 'Katekalyan@123' },
-  { label: 'Kuakonda Block', userId: 'block_kuakonda', pass: 'Kuakonda@123' },
-];
-
 export function LoginPage() {
   const { login, lang, setLang, t, sessionError, clearSessionError } = useAuth();
   const [userId, setUserId] = useState('');
@@ -131,28 +123,6 @@ export function LoginPage() {
             >
               {submitting ? 'Signing in...' : t('signIn')}
             </button>
-
-            <div className="pt-4 border-t border-slate-200">
-              <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">
-                Quick-Fill (1 Admin &amp; 4 Block IDs)
-              </p>
-              <div className="flex flex-wrap gap-1.5">
-                {QUICK_ACCOUNTS.map((acc) => (
-                  <button
-                    key={acc.userId}
-                    type="button"
-                    onClick={() => {
-                      setUserId(acc.userId);
-                      setPassword(acc.pass);
-                    }}
-                    className="text-xs px-2.5 py-1 rounded-md bg-slate-100 hover:bg-blue-50 text-slate-700 hover:text-blue-800 border border-slate-200 transition-colors cursor-pointer"
-                  >
-                    {acc.label}
-                  </button>
-                ))}
-              </div>
-            </div>
-
           </form>
         </div>
       </main>
