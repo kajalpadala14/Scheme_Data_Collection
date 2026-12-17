@@ -1,5 +1,29 @@
 import type { Block, GramPanchayat, Scheme, SchemeField } from '../types/portal';
 
+export interface MonitoringEvaluationParameter {
+  key: string;
+  label_hi: string;
+  label_en: string;
+}
+
+export const MONITORING_EVALUATION_PARAMETERS: MonitoringEvaluationParameter[] = [
+  {
+    key: 'work_progress_evaluation',
+    label_hi: 'कार्य प्रगति मूल्यांकन (भौतिक सत्यापन)',
+    label_en: 'Work Progress Evaluation (Physical Verification)',
+  },
+  {
+    key: 'quality_evaluation',
+    label_hi: 'गुणवत्ता मूल्यांकन (तकनीकी एवं गुणवत्ता परीक्षण)',
+    label_en: 'Quality Evaluation (Technical & Quality Testing)',
+  },
+  {
+    key: 'final_evaluation',
+    label_hi: 'अंतिम मूल्यांकन (कार्य पूर्णता एवं अंतिम सत्यापन)',
+    label_en: 'Final Evaluation (Work Completion & Final Verification)',
+  },
+];
+
 const DEFAULT_FIELDS = (schemeId: string): SchemeField[] => [
   {
     id: `${schemeId}-f2`,
@@ -67,6 +91,17 @@ const DEFAULT_FIELDS = (schemeId: string): SchemeField[] => [
     order_index: 7,
     section_en: 'Action & Completion Target',
   },
+  ...MONITORING_EVALUATION_PARAMETERS.map((param, idx) => ({
+    id: `${schemeId}-f${8 + idx}`,
+    field_key: param.key,
+    label_en: param.label_en,
+    label_hi: param.label_hi,
+    field_type: 'textarea' as const,
+    options: [],
+    required: false,
+    order_index: 8 + idx,
+    section_en: 'Work Monitoring & Evaluation',
+  })),
 ];
 
 export const DANTEWADA_SCHEMES: Scheme[] = [

@@ -400,13 +400,16 @@ export function ReportsPage() {
                   <th>प्रगति नहीं होने/विलंब का सटीक कारण</th>
                   <th>आवश्यक कार्यवाही/जिम्मेदार अधिकारी</th>
                   <th>पूर्णता की लक्ष्य तिथि</th>
+                  <th>कार्य प्रगति मूल्यांकन (भौतिक सत्यापन)</th>
+                  <th>गुणवत्ता मूल्यांकन (तकनीकी एवं गुणवत्ता परीक्षण)</th>
+                  <th>अंतिम मूल्यांकन (कार्य पूर्णता एवं अंतिम सत्यापन)</th>
                   <th>फोटोग्राफ (जियोटैग)</th>
                 </tr>
               </thead>
               <tbody>
                 {works.length === 0 ? (
                   <tr>
-                    <td colSpan={13} className="text-center py-8 text-slate-500 text-sm">
+                    <td colSpan={16} className="text-center py-8 text-slate-500 text-sm">
                       चयनित फ़िल्टर के लिए कोई कार्य दर्ज नहीं है। (No works found for selected report criteria.)
                     </td>
                   </tr>
@@ -443,6 +446,21 @@ export function ReportsPage() {
                           {resp(w, 'required_action_officer')}
                         </td>
                         <td data-label="पूर्णता की लक्ष्य तिथि">{resp(w, 'target_completion_date')}</td>
+                        <td data-label="कार्य प्रगति मूल्यांकन (भौतिक सत्यापन)">
+                          {[resp(w, 'work_progress_evaluation'), resp(w, 'work_progress_evaluation_remark')]
+                            .filter((v) => v && v !== '—')
+                            .join(' — ') || '—'}
+                        </td>
+                        <td data-label="गुणवत्ता मूल्यांकन (तकनीकी एवं गुणवत्ता परीक्षण)">
+                          {[resp(w, 'quality_evaluation'), resp(w, 'quality_evaluation_remark')]
+                            .filter((v) => v && v !== '—')
+                            .join(' — ') || '—'}
+                        </td>
+                        <td data-label="अंतिम मूल्यांकन (कार्य पूर्णता एवं अंतिम सत्यापन)">
+                          {[resp(w, 'final_evaluation'), resp(w, 'final_evaluation_remark')]
+                            .filter((v) => v && v !== '—')
+                            .join(' — ') || '—'}
+                        </td>
                         <td data-label="फोटोग्राफ (जियोटैग)">
                           {photos.length > 0 ? (
                             <div className="flex items-center gap-1">

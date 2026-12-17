@@ -91,6 +91,18 @@ function buildRows(
     'प्रगति नहीं होने/विलंब का सटीक कारण': respStr(w, 'delay_reason', 'field_remarks') || '-',
     'आवश्यक कार्यवाही/जिम्मेदार अधिकारी': respStr(w, 'required_action_officer') || '-',
     'पूर्णता की लक्ष्य तिथि': respStr(w, 'target_completion_date') || '-',
+    'कार्य प्रगति मूल्यांकन (भौतिक सत्यापन)':
+      [respStr(w, 'work_progress_evaluation'), respStr(w, 'work_progress_evaluation_remark')]
+        .filter(Boolean)
+        .join(' — ') || '-',
+    'गुणवत्ता मूल्यांकन (तकनीकी एवं गुणवत्ता परीक्षण)':
+      [respStr(w, 'quality_evaluation'), respStr(w, 'quality_evaluation_remark')]
+        .filter(Boolean)
+        .join(' — ') || '-',
+    'अंतिम मूल्यांकन (कार्य पूर्णता एवं अंतिम सत्यापन)':
+      [respStr(w, 'final_evaluation'), respStr(w, 'final_evaluation_remark')]
+        .filter(Boolean)
+        .join(' — ') || '-',
     'फोटोग्राफ (जियोटैग)': w.attachments?.length ? `हाँ (${w.attachments.length})` : 'नहीं (0)',
     'Work ID': w.id,
     'योजना (Scheme)': schemeMap.get(w.scheme_id) || w.scheme_id,
@@ -139,6 +151,9 @@ export async function exportWorksToPdf(
         <td style="border:1px solid #cbd5e1;padding:6px;">${esc(respStr(w, 'delay_reason', 'field_remarks') || '—')}</td>
         <td style="border:1px solid #cbd5e1;padding:6px;">${esc(respStr(w, 'required_action_officer') || '—')}</td>
         <td style="border:1px solid #cbd5e1;padding:6px;">${esc(respStr(w, 'target_completion_date') || '—')}</td>
+        <td style="border:1px solid #cbd5e1;padding:6px;">${esc([respStr(w, 'work_progress_evaluation'), respStr(w, 'work_progress_evaluation_remark')].filter(Boolean).join(' — ') || '—')}</td>
+        <td style="border:1px solid #cbd5e1;padding:6px;">${esc([respStr(w, 'quality_evaluation'), respStr(w, 'quality_evaluation_remark')].filter(Boolean).join(' — ') || '—')}</td>
+        <td style="border:1px solid #cbd5e1;padding:6px;">${esc([respStr(w, 'final_evaluation'), respStr(w, 'final_evaluation_remark')].filter(Boolean).join(' — ') || '—')}</td>
         <td style="border:1px solid #cbd5e1;padding:6px;text-align:center;">${w.attachments?.length ? `हाँ (${w.attachments.length})` : 'नहीं (0)'}</td>
       </tr>`
     )
@@ -166,6 +181,9 @@ export async function exportWorksToPdf(
           <th style="border:1px solid #1e3a8a;padding:7px;">विलंब कारण</th>
           <th style="border:1px solid #1e3a8a;padding:7px;">जिम्मेदार अधिकारी</th>
           <th style="border:1px solid #1e3a8a;padding:7px;">लक्ष्य तिथि</th>
+          <th style="border:1px solid #1e3a8a;padding:7px;">कार्य प्रगति मूल्यांकन</th>
+          <th style="border:1px solid #1e3a8a;padding:7px;">गुणवत्ता मूल्यांकन</th>
+          <th style="border:1px solid #1e3a8a;padding:7px;">अंतिम मूल्यांकन</th>
           <th style="border:1px solid #1e3a8a;padding:7px;">फोटोग्राफ</th>
         </tr>
       </thead>

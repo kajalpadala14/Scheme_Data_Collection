@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Eye, Pencil, RotateCcw, Save, Search, SlidersHorizontal, Trash2, TrendingUp, Upload, X } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import { MONITORING_EVALUATION_PARAMETERS } from '../data/dantewadaMasterData';
 import { rpc } from '../services/api';
 import type { Attachment, WorkItem, WorkStatus } from '../types/portal';
 import { NativeDialog } from './NativeDialog';
@@ -560,7 +561,7 @@ export function WorkProgressPage({
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
                     {(() => {
                       const schemeFields = schemeMap.get(selectedWork.scheme_id)?.fields || [];
-                      const coreFields: { key: string; label: string; type?: 'text' | 'textarea' | 'yesno' }[] = [
+                      const coreFields: { key: string; label: string; type?: 'text' | 'textarea' | 'yesno' | 'select'; options?: string[] }[] = [
                         { key: 'village_name', label: 'ग्राम का नाम' },
                         { key: 'work_site', label: 'कार्य स्थल' },
                         { key: 'admin_sanction_no_date', label: 'प्रशासकीय स्वीकृति क्रमांक एवं दिनांक' },
@@ -569,6 +570,11 @@ export function WorkProgressPage({
                         { key: 'delay_reason', label: 'प्रगति नहीं होने/विलंब का सटीक कारण', type: 'textarea' },
                         { key: 'required_action_officer', label: 'आवश्यक कार्यवाही/जिम्मेदार अधिकारी' },
                         { key: 'target_completion_date', label: 'पूर्णता की लक्ष्य तिथि' },
+                        ...MONITORING_EVALUATION_PARAMETERS.map((p) => ({
+                          key: p.key,
+                          label: p.label_hi,
+                          type: 'textarea' as const,
+                        })),
                       ];
                       const extraLabelMap: Record<string, string> = {
                         sub_scheme: 'उप-योजना / मद',
@@ -576,7 +582,14 @@ export function WorkProgressPage({
                         sanction_amount: 'स्वीकृत राशि (₹)',
                         sanction_year: 'स्वीकृति वर्ष',
                       };
-                      const seen = new Set<string>(['gp_name', 'gram_panchayat_name']);
+                      const seen = new Set<string>([
+                        'gp_name',
+                        'gram_panchayat_name',
+                        'work_evaluation',
+                        'work_progress_evaluation_remark',
+                        'quality_evaluation_remark',
+                        'final_evaluation_remark',
+                      ]);
                       const controls: React.ReactNode[] = [];
 
                       for (const sf of [...schemeFields].sort((a, b) => a.order_index - b.order_index)) {
@@ -629,6 +642,17 @@ export function WorkProgressPage({
                                 <option value="">-- चुनें --</option>
                                 <option value="हाँ (Yes)">हाँ (Yes)</option>
                                 <option value="नहीं (No)">नहीं (No)</option>
+                              </select>
+                            ) : cf.type === 'select' && cf.options ? (
+                              <select
+                                value={val}
+                                onChange={(e) => setEditResponses((prev) => ({ ...prev, [cf.key]: e.target.value }))}
+                                className="portal-select text-xs"
+                              >
+                                <option value="">-- चुनें --</option>
+                                {cf.options.map((o) => (
+                                  <option key={o} value={o}>{o}</option>
+                                ))}
                               </select>
                             ) : cf.type === 'textarea' ? (
                               <textarea
@@ -702,6 +726,10 @@ export function WorkProgressPage({
                     { key: 'delay_reason', label: 'प्रगति नहीं होने/विलंब का सटीक कारण' },
                     { key: 'required_action_officer', label: 'आवश्यक कार्यवाही/जिम्मेदार अधिकारी' },
                     { key: 'target_completion_date', label: 'पूर्णता की लक्ष्य तिथि' },
+                    ...MONITORING_EVALUATION_PARAMETERS.map((p) => ({
+                      key: p.key,
+                      label: p.label_hi,
+                    })),
                   ];
 
                   const extraLabelMap: Record<string, string> = {
@@ -712,7 +740,14 @@ export function WorkProgressPage({
                   };
 
                   const items: { key: string; label: string; value: string }[] = [];
-                  const seen = new Set<string>(['gp_name', 'gram_panchayat_name']);
+                  const seen = new Set<string>([
+                    'gp_name',
+                    'gram_panchayat_name',
+                    'work_evaluation',
+                    'work_progress_evaluation_remark',
+                    'quality_evaluation_remark',
+                    'final_evaluation_remark',
+                  ]);
 
                   // 1. Scheme-specific custom fields (e.g. sub_scheme) before core fields
                   for (const sf of [...schemeFields].sort((a, b) => a.order_index - b.order_index)) {

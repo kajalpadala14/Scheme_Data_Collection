@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { CheckCircle2, FileText, Save, Trash2, Upload } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import { MONITORING_EVALUATION_PARAMETERS } from '../data/dantewadaMasterData';
 import { rpc } from '../services/api';
 import type { Attachment, WorkItem, WorkStatus } from '../types/portal';
 
@@ -24,6 +25,11 @@ const STANDARD_RESPONSE_KEYS = [
   'delay_reason',
   'required_action_officer',
   'target_completion_date',
+  'work_evaluation',
+  ...MONITORING_EVALUATION_PARAMETERS.map((p) => p.key),
+  'work_progress_evaluation_remark',
+  'quality_evaluation_remark',
+  'final_evaluation_remark',
 ];
 
 function fileToBase64(file: File): Promise<string> {
@@ -111,41 +117,50 @@ export function DataEntryPage({ initialSchemeId, onSaved }: DataEntryPageProps) 
     setErrorMsg('');
     setSuccessMsg('');
 
-    if (!blockId || !gpId || !workTitle.trim()) {
-      setErrorMsg('Block, Gram Panchayat, and Work Name are required.');
+    if (!schemeId || !blockId || !gpId || !workTitle.trim() || !status) {
+      setErrorMsg('Scheme, Block, Gram Panchayat, Work Name, and Work Status are required.');
       return;
     }
 
-    if (!String(responses.village_name ?? '').trim()) {
-      setErrorMsg('4. ग्राम का नाम (Village Name) is required.');
-      return;
-    }
+    const requiredResponseChecks: Array<[string, string]> = [
+      ['village_name', '4. ग्राम का नाम (Village Name)'],
+      ['work_site', '5. कार्य स्थल (Work Place)'],
+      ['admin_sanction_no_date', '6. प्रशासनिक स्वीकृति क्रमांक एवं दिनांक'],
+      ['work_start_date', '7. कार्य प्रारंभ करने की तिथि'],
+      ['physical_progress_15_days', '9. पिछले 15 दिनों में भौतिक प्रगति (हाँ/नहीं)'],
+      ['delay_reason', '10. प्रगति नहीं होने/मंद का सटीक कारण'],
+      ['required_action_officer', '11. आवश्यक कार्यवाही/जिम्मेदार अधिकारी'],
+      ['target_completion_date', '12. पूर्णता की लक्ष्य तिथि'],
+      ...MONITORING_EVALUATION_PARAMETERS.map((p, idx): [string, string] => [
+        p.key,
+        `${idx + 1}. ${p.label_hi}`,
+      ]),
+    ];
 
-    if (!String(responses.work_site ?? '').trim()) {
-      setErrorMsg('5. कार्य स्थल (Work Place) is required.');
-      return;
-    }
-
-    if (!String(responses.admin_sanction_no_date ?? '').trim()) {
-      setErrorMsg('6. प्रशासनिक स्वीकृति क्रमांक एवं दिनांक is required.');
-      return;
-    }
-
-    if (!String(responses.physical_progress_15_days ?? '').trim()) {
-      setErrorMsg('9. पिछले 15 दिनों में भौतिक प्रगति (हाँ/नहीं) is required.');
-      return;
+    for (const [key, label] of requiredResponseChecks) {
+      if (!String(responses[key] ?? '').trim()) {
+        setErrorMsg(`${label} is required.`);
+        return;
+      }
     }
 
     if (activeScheme) {
       for (const f of activeScheme.fields) {
-        if (f.required) {
-          const val = responses[f.field_key];
-          if (val === undefined || val === null || String(val).trim() === '') {
-            setErrorMsg(`${f.label_en} is required.`);
-            return;
-          }
+        if (STANDARD_RESPONSE_KEYS.includes(f.field_key)) continue;
+        const val = responses[f.field_key];
+        const isEmpty = Array.isArray(val)
+          ? val.length === 0
+          : val === undefined || val === null || String(val).trim() === '';
+        if (isEmpty) {
+          setErrorMsg(`${f.label_hi || f.label_en} is required.`);
+          return;
         }
       }
+    }
+
+    if (pendingFiles.length === 0) {
+      setErrorMsg('13. फोटोग्राफ (जियोटैग) एवं दस्तावेज़ (Photograph / Document) is required.');
+      return;
     }
 
     setSaving(true);
@@ -383,11 +398,12 @@ export function DataEntryPage({ initialSchemeId, onSaved }: DataEntryPageProps) 
 
               <div>
                 <label htmlFor="de-start-date" className="block text-sm font-semibold text-slate-700 mb-1">
-                  7. कार्य प्रारंभ करने की तिथि
+                  7. कार्य प्रारंभ करने की तिथि <span className="text-red-600">*</span>
                 </label>
                 <input
                   id="de-start-date"
                   type="date"
+                  required
                   value={String(responses.work_start_date ?? '')}
                   onChange={(e) => handleFieldChange('work_start_date', e.target.value)}
                   className="portal-input"
@@ -396,10 +412,11 @@ export function DataEntryPage({ initialSchemeId, onSaved }: DataEntryPageProps) 
 
               <div>
                 <label htmlFor="de-status" className="block text-sm font-semibold text-slate-700 mb-1">
-                  8. कार्य की वर्तमान स्थिति
+                  8. कार्य की वर्तमान स्थिति <span className="text-red-600">*</span>
                 </label>
                 <select
                   id="de-status"
+                  required
                   value={status}
                   onChange={(e) => setStatus(e.target.value as WorkStatus)}
                   className="portal-select"
@@ -421,6 +438,7 @@ export function DataEntryPage({ initialSchemeId, onSaved }: DataEntryPageProps) 
                       <input
                         type="radio"
                         name="physical_progress_15_days"
+                        required
                         checked={String(responses.physical_progress_15_days ?? '') === opt}
                         onChange={() => handleFieldChange('physical_progress_15_days', opt)}
                         className="w-4 h-4 accent-blue-700"
@@ -433,11 +451,12 @@ export function DataEntryPage({ initialSchemeId, onSaved }: DataEntryPageProps) 
 
               <div className="md:col-span-2 lg:col-span-3">
                 <label htmlFor="de-delay-reason" className="block text-sm font-semibold text-slate-700 mb-1">
-                  10. प्रगति नहीं होने/मंद का सटीक कारण
+                  10. प्रगति नहीं होने/मंद का सटीक कारण <span className="text-red-600">*</span>
                 </label>
                 <textarea
                   id="de-delay-reason"
                   rows={2}
+                  required
                   value={String(responses.delay_reason ?? '')}
                   onChange={(e) => handleFieldChange('delay_reason', e.target.value)}
                   placeholder="प्रगति नहीं होने या मंद होने का सटीक कारण लिखें..."
@@ -447,11 +466,12 @@ export function DataEntryPage({ initialSchemeId, onSaved }: DataEntryPageProps) 
 
               <div>
                 <label htmlFor="de-action-officer" className="block text-sm font-semibold text-slate-700 mb-1">
-                  11. आवश्यक कार्यवाही/जिम्मेदार अधिकारी
+                  11. आवश्यक कार्यवाही/जिम्मेदार अधिकारी <span className="text-red-600">*</span>
                 </label>
                 <input
                   id="de-action-officer"
                   type="text"
+                  required
                   value={String(responses.required_action_officer ?? '')}
                   onChange={(e) => handleFieldChange('required_action_officer', e.target.value)}
                   placeholder="आवश्यक कार्यवाही एवं जिम्मेदार अधिकारी"
@@ -461,11 +481,12 @@ export function DataEntryPage({ initialSchemeId, onSaved }: DataEntryPageProps) 
 
               <div>
                 <label htmlFor="de-target-date" className="block text-sm font-semibold text-slate-700 mb-1">
-                  12. पूर्णता की लक्ष्य तिथि
+                  12. पूर्णता की लक्ष्य तिथि <span className="text-red-600">*</span>
                 </label>
                 <input
                   id="de-target-date"
                   type="date"
+                  required
                   value={String(responses.target_completion_date ?? '')}
                   onChange={(e) => handleFieldChange('target_completion_date', e.target.value)}
                   className="portal-input"
@@ -474,6 +495,44 @@ export function DataEntryPage({ initialSchemeId, onSaved }: DataEntryPageProps) 
             </div>
           </fieldset>
         </div>
+
+        {/* Work Monitoring & Evaluation (All Schemes) */}
+        <fieldset className="bg-white rounded-xl border border-slate-200 p-3.5 sm:p-5 shadow-xs">
+          <legend className="text-xs font-bold uppercase tracking-wider text-slate-600 px-2">
+            {lang === 'hi'
+              ? 'कार्य निगरानी एवं मूल्यांकन (Work Monitoring & Evaluation)'
+              : 'Work Monitoring & Evaluation (कार्य निगरानी एवं मूल्यांकन)'}
+          </legend>
+          <p className="text-xs text-slate-500 mt-1 mb-4">
+            {lang === 'hi'
+              ? 'सभी योजनाओं के लिए कार्य प्रगति, गुणवत्ता एवं अंतिम सत्यापन से संबंधित तीन मूल्यांकन पैरामीटर:'
+              : 'Three evaluation parameters applicable across all schemes:'}
+          </p>
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            {MONITORING_EVALUATION_PARAMETERS.map((param, idx) => (
+              <div key={param.key}>
+                <label htmlFor={`de-${param.key}`} className="block text-sm font-semibold text-slate-700 mb-1">
+                  {idx + 1}. {lang === 'hi' ? param.label_hi : `${param.label_en} (${param.label_hi})`}{' '}
+                  <span className="text-red-600">*</span>
+                </label>
+                <textarea
+                  id={`de-${param.key}`}
+                  name={param.key}
+                  rows={2}
+                  required
+                  value={String(responses[param.key] ?? '')}
+                  onChange={(e) => handleFieldChange(param.key, e.target.value)}
+                  placeholder={
+                    lang === 'hi'
+                      ? 'मूल्यांकन विवरण यहाँ लिखें...'
+                      : 'Write evaluation details here...'
+                  }
+                  className="portal-textarea text-sm"
+                />
+              </div>
+            ))}
+          </div>
+        </fieldset>
 
         {/* Additional Custom Scheme Fields (if any added via Scheme Management) */}
         {activeScheme &&
@@ -496,12 +555,12 @@ export function DataEntryPage({ initialSchemeId, onSaved }: DataEntryPageProps) 
                 return (
                   <div key={f.id} className={f.field_type === 'textarea' ? 'md:col-span-2' : ''}>
                     <label className="block text-sm font-semibold text-slate-700 mb-1">
-                      {label} {f.required && <span className="text-red-600">*</span>}
+                      {label} <span className="text-red-600">*</span>
                     </label>
                     {f.field_type === 'text' && (
                       <input
                         type="text"
-                        required={f.required}
+                        required
                         value={String(val ?? '')}
                         onChange={(e) => handleFieldChange(f.field_key, e.target.value)}
                         className="portal-input"
@@ -511,7 +570,7 @@ export function DataEntryPage({ initialSchemeId, onSaved }: DataEntryPageProps) 
                       <input
                         type="number"
                         inputMode="numeric"
-                        required={f.required}
+                        required
                         value={String(val ?? '')}
                         onChange={(e) => handleFieldChange(f.field_key, e.target.value)}
                         className="portal-input"
@@ -520,7 +579,7 @@ export function DataEntryPage({ initialSchemeId, onSaved }: DataEntryPageProps) 
                     {f.field_type === 'date' && (
                       <input
                         type="date"
-                        required={f.required}
+                        required
                         value={String(val ?? '')}
                         onChange={(e) => handleFieldChange(f.field_key, e.target.value)}
                         className="portal-input"
@@ -529,7 +588,7 @@ export function DataEntryPage({ initialSchemeId, onSaved }: DataEntryPageProps) 
                     {f.field_type === 'textarea' && (
                       <textarea
                         rows={3}
-                        required={f.required}
+                        required
                         value={String(val ?? '')}
                         onChange={(e) => handleFieldChange(f.field_key, e.target.value)}
                         className="portal-textarea"
@@ -537,7 +596,7 @@ export function DataEntryPage({ initialSchemeId, onSaved }: DataEntryPageProps) 
                     )}
                     {f.field_type === 'select' && (
                       <select
-                        required={f.required}
+                        required
                         value={String(val ?? '')}
                         onChange={(e) => handleFieldChange(f.field_key, e.target.value)}
                         className="portal-select"
@@ -557,6 +616,7 @@ export function DataEntryPage({ initialSchemeId, onSaved }: DataEntryPageProps) 
                             <input
                               type="radio"
                               name={f.field_key}
+                              required
                               checked={String(val ?? '') === opt}
                               onChange={() => handleFieldChange(f.field_key, opt)}
                               className="w-4 h-4 accent-blue-700"
@@ -599,7 +659,7 @@ export function DataEntryPage({ initialSchemeId, onSaved }: DataEntryPageProps) 
         {/* Photo Upload */}
         <fieldset className="bg-white rounded-xl border border-slate-200 p-3.5 sm:p-5 shadow-xs">
           <legend className="text-xs font-bold uppercase tracking-wider text-slate-600 px-2">
-            13. फोटोग्राफ (जियोटैग) एवं दस्तावेज़
+            13. फोटोग्राफ (जियोटैग) एवं दस्तावेज़ <span className="text-red-600">*</span>
           </legend>
           <div className="mt-3 space-y-3">
             <label className="flex flex-col items-center justify-center border-2 border-dashed border-slate-300 rounded-xl p-4 sm:p-5 bg-slate-50 hover:bg-blue-50/40 cursor-pointer text-center">
