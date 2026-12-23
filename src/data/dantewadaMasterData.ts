@@ -1926,6 +1926,21 @@ export const DANTEWADA_GRAM_PANCHAYATS: ExtendedGramPanchayat[] = [
     ]
   },
   {
+    "id": "GP-GDM-57",
+    "block_id": "BLK-GDM",
+    "name_en": "फुंडरी",
+    "name_hi": "फुंडरी",
+    "patwari_halka": "42",
+    "is_active": true,
+    "villages": [
+      {
+        "name_hi": "फुंडरी",
+        "population": 0,
+        "patwari_halka": "42"
+      }
+    ]
+  },
+  {
     "id": "GP-KKD-01",
     "block_id": "BLK-KKD",
     "name_en": "गढ़मिरी",
