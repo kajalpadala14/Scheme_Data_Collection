@@ -130,14 +130,14 @@ export async function rpc<T = unknown>(
   if (action === 'listWorks') {
     const schemeId = String(payload.scheme_id || '');
     if (LOCAL_SCHEMES.has(schemeId)) {
-      return localCall<T>(action, payload, false);
+      return localCall<T>(action, payload, true);
     }
     if (schemeId) {
       return remoteCall<T>();
     }
     const [remoteWorks, localWorks] = await Promise.all([
       remoteCall<WorkItem[]>(),
-      localCall<WorkItem[]>('listWorks', payload, false).catch(() => [] as WorkItem[]),
+      localCall<WorkItem[]>('listWorks', payload, true),
     ]);
     const merged = [
       ...remoteWorks.filter((w) => !LOCAL_SCHEMES.has(w.scheme_id)),
@@ -149,14 +149,14 @@ export async function rpc<T = unknown>(
   if (action === 'getDashboardStats') {
     const schemeId = String(payload.scheme_id || '');
     if (LOCAL_SCHEMES.has(schemeId)) {
-      return localCall<T>(action, payload, false);
+      return localCall<T>(action, payload, true);
     }
     if (schemeId) {
       return remoteCall<T>();
     }
     const [remoteStats, localStats] = await Promise.all([
       remoteCall<DistrictDashboardStats>(),
-      localCall<DistrictDashboardStats>('getDashboardStats', payload, false).catch(() => null),
+      localCall<DistrictDashboardStats>('getDashboardStats', payload, true),
     ]);
     if (!localStats) {
       return remoteStats as T;
