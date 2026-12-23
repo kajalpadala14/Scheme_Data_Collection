@@ -448,7 +448,11 @@ export function WorkProgressPage({
                   <th>{w.id}</th>
                   <td data-label="Scheme">{schemeMap.get(w.scheme_id)?.code || w.scheme_id}</td>
                   <td data-label="Block / GP">
-                    {blockMap.get(w.block_id)} / {w._sch07GpName || gpMap.get(w.gram_panchayat_id)}
+                    {(() => {
+                      const blockLabel = blockMap.get(w.block_id) || '';
+                      const gpLabel = w._sch07GpName || gpMap.get(w.gram_panchayat_id) || '';
+                      return gpLabel ? `${blockLabel} / ${gpLabel}` : blockLabel;
+                    })()}
                   </td>
                   <td data-label="Work Title">
                     <div className="font-medium text-slate-900">{w.work_title}</div>

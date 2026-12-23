@@ -8,7 +8,7 @@ export type NormalizedWorkItem = WorkItem & {
 const TWO_WORD_PREFIX = '(?:बड़े|बडे|छोटे|नया|पुराना)';
 const GP_TOKEN = `(?:${TWO_WORD_PREFIX}\\s+[^\\s,।()]+|[^\\s,।()]+(?:\\s*-\\s*\\d+)?)`;
 const GP_PANCHAYAT_RE = new RegExp(
-  `(?:ग्राम\\s*पंचायत|ग्रा\\.?\\s*पं\\.?)\\s+(?:व\\s+(?:विकास\\s*खण्ड|विकासखण्ड|जनपद\\s*पंचायत)\\s+)?(?:\\d+\\s+)?(${GP_TOKEN})`
+  `(?:ग्राम\\s*पंचायत|ग्रा\\.?\\s*पं?\\.?)\\s+(?:व\\s+(?:विकास\\s*खण्ड|विकासखण्ड|जनपद\\s*पंचायत)\\s+)?(?:\\d+\\s+)?(${GP_TOKEN})`
 );
 const GRAM_RE = new RegExp(`ग्राम\\s+(${GP_TOKEN})`);
 
@@ -67,7 +67,10 @@ export function normalizeScheme07Work(
 
   const extracted = extractScheme07GpFromTitle(work.work_title);
   if (!extracted) {
-    return work;
+    return {
+      ...work,
+      gram_panchayat_id: '',
+    };
   }
 
   const normExtracted = normalizeHindiGp(extracted);
