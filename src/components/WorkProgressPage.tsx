@@ -1,9 +1,11 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Eye, Pencil, RotateCcw, Save, Search, SlidersHorizontal, Trash2, TrendingUp, Upload, X } from 'lucide-react';
+import { Eye, FileSpreadsheet, FileText, Pencil, RotateCcw, Save, Search, SlidersHorizontal, Trash2, TrendingUp, Upload, X } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { MONITORING_EVALUATION_PARAMETERS } from '../data/dantewadaMasterData';
 import { rpc } from '../services/api';
 import type { Attachment, WorkItem, WorkStatus } from '../types/portal';
+import { exportWorksToExcel, exportWorksToPdf } from '../utils/exportUtils';
+import { normalizeScheme07Work, type NormalizedWorkItem } from '../utils/scheme07Utils';
 import { NativeDialog } from './NativeDialog';
 
 interface WorkProgressPageProps {
@@ -33,7 +35,7 @@ export function WorkProgressPage({
   const [search, setSearch] = useState('');
   const [showMoreFilters, setShowMoreFilters] = useState(false);
 
-  const [works, setWorks] = useState<WorkItem[]>([]);
+  const [works, setWorks] = useState<NormalizedWorkItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
@@ -47,28 +49,31 @@ export function WorkProgressPage({
   const [editTitle, setEditTitle] = useState('');
   const [editResponses, setEditResponses] = useState<Record<string, string | number | boolean | string[]>>({});
   const [savingDetails, setSavingDetails] = useState(false);
+  const [exportingPdf, setExportingPdf] = useState(false);
 
   const fetchWorks = useCallback(async () => {
     setLoading(true);
     setError('');
     try {
+      const deferGpFilter = Boolean(gpFilter && (schemeFilter === 'SCH-07' || !schemeFilter));
       const list = await rpc<WorkItem[]>('listWorks', {
         scheme_id: schemeFilter || undefined,
         block_id: blockFilter || undefined,
-        gram_panchayat_id: gpFilter || undefined,
+        gram_panchayat_id: deferGpFilter ? undefined : gpFilter || undefined,
         status: statusFilter || undefined,
         date_from: dateFrom || undefined,
         date_to: dateTo || undefined,
         min_progress: minProgress || undefined,
         search: search || undefined,
       });
-      setWorks(list);
+      const normalized = list.map((w) => normalizeScheme07Work(w, gramPanchayats));
+      setWorks(deferGpFilter ? normalized.filter((w) => w.gram_panchayat_id === gpFilter) : normalized);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to load works');
     } finally {
       setLoading(false);
     }
-  }, [schemeFilter, blockFilter, gpFilter, statusFilter, dateFrom, dateTo, minProgress, search]);
+  }, [schemeFilter, blockFilter, gpFilter, statusFilter, dateFrom, dateTo, minProgress, search, gramPanchayats]);
 
   useEffect(() => {
     fetchWorks();
@@ -294,34 +299,85 @@ export function WorkProgressPage({
         </div>
 
         <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-          <button
-            type="button"
-            onClick={() => setShowMoreFilters((v) => !v)}
-            className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 hover:text-blue-700 cursor-pointer"
-          >
-            <SlidersHorizontal className="w-3.5 h-3.5" />
-            {showMoreFilters ? 'Hide Extra Filters' : 'More Filters (Date Range)'}
-          </button>
-
-          {(search || schemeFilter || blockFilter || gpFilter || statusFilter || minProgress || dateFrom || dateTo) && (
+          <div className="flex flex-wrap items-center gap-3">
             <button
               type="button"
-              onClick={() => {
-                setSearch('');
-                setSchemeFilter('');
-                setBlockFilter('');
-                setGpFilter('');
-                setStatusFilter('');
-                setMinProgress('');
-                setDateFrom('');
-                setDateTo('');
-              }}
-              className="inline-flex items-center gap-1 text-xs font-semibold text-red-600 hover:underline cursor-pointer"
+              onClick={() => setShowMoreFilters((v) => !v)}
+              className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 hover:text-blue-700 cursor-pointer"
             >
-              <RotateCcw className="w-3.5 h-3.5" />
-              Clear Filters
+              <SlidersHorizontal className="w-3.5 h-3.5" />
+              {showMoreFilters ? 'Hide Extra Filters' : 'More Filters (Date Range)'}
             </button>
-          )}
+
+            {(search || schemeFilter || blockFilter || gpFilter || statusFilter || minProgress || dateFrom || dateTo) && (
+              <button
+                type="button"
+                onClick={() => {
+                  setSearch('');
+                  setSchemeFilter('');
+                  setBlockFilter('');
+                  setGpFilter('');
+                  setStatusFilter('');
+                  setMinProgress('');
+                  setDateFrom('');
+                  setDateTo('');
+                }}
+                className="inline-flex items-center gap-1 text-xs font-semibold text-red-600 hover:underline cursor-pointer"
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
+                Clear Filters
+              </button>
+            )}
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              disabled={works.length === 0 || loading}
+              onClick={() => {
+                const schemeLabel = schemeFilter ? schemeMap.get(schemeFilter)?.code?.replace(/\s+/g, '_') : 'All_Schemes';
+                exportWorksToExcel(
+                  works,
+                  schemes,
+                  blocks,
+                  gramPanchayats,
+                  `Work_Progress_${schemeLabel || 'Report'}.xlsx`
+                );
+              }}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold disabled:opacity-50 cursor-pointer"
+            >
+              <FileSpreadsheet className="w-3.5 h-3.5" /> Export Excel
+            </button>
+            <button
+              type="button"
+              disabled={exportingPdf || works.length === 0 || loading}
+              onClick={async () => {
+                setExportingPdf(true);
+                try {
+                  const selectedScheme = schemeFilter ? schemeMap.get(schemeFilter) : undefined;
+                  const reportTitle = selectedScheme
+                    ? `जिला पंचायत दंतेवाड़ा – ${selectedScheme.code} (${selectedScheme.name})`
+                    : 'जिला पंचायत दंतेवाड़ा – कार्य प्रगति रिपोर्ट (Work Progress)';
+                  const schemeLabel = selectedScheme ? selectedScheme.code.replace(/\s+/g, '_') : 'All_Schemes';
+                  await exportWorksToPdf(
+                    works,
+                    schemes,
+                    blocks,
+                    gramPanchayats,
+                    reportTitle,
+                    `Work_Progress_${schemeLabel}.pdf`
+                  );
+                } catch (err) {
+                  setError(err instanceof Error ? `PDF export failed: ${err.message}` : 'PDF export failed');
+                } finally {
+                  setExportingPdf(false);
+                }
+              }}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-900 text-white text-xs font-semibold disabled:opacity-50 cursor-pointer"
+            >
+              <FileText className="w-3.5 h-3.5" /> {exportingPdf ? 'Generating PDF...' : 'Export PDF'}
+            </button>
+          </div>
         </div>
 
         {showMoreFilters && (
@@ -392,34 +448,28 @@ export function WorkProgressPage({
                   <th>{w.id}</th>
                   <td data-label="Scheme">{schemeMap.get(w.scheme_id)?.code || w.scheme_id}</td>
                   <td data-label="Block / GP">
-                    {blockMap.get(w.block_id)} / {gpMap.get(w.gram_panchayat_id)}
+                    {blockMap.get(w.block_id)} / {w._sch07GpName || gpMap.get(w.gram_panchayat_id)}
                   </td>
                   <td data-label="Work Title">
                     <div className="font-medium text-slate-900">{w.work_title}</div>
-                    {(w.responses?.village_name ||
-                      w.responses?.work_site ||
-                      w.responses?.agency ||
-                      w.responses?.admin_sanction_no ||
-                      w.responses?.admin_sanction_date ||
-                      w.responses?.admin_sanction_no_date) && (
-                      <div className="text-xs text-slate-500 mt-0.5">
-                        {[
-                          w.responses?.village_name ? `ग्राम: ${String(w.responses.village_name)}` : '',
-                          w.responses?.work_site ? `स्थल: ${String(w.responses.work_site)}` : '',
-                          w.responses?.agency ? `एजेंसी: ${String(w.responses.agency)}` : '',
-                          w.responses?.admin_sanction_no
-                            ? `स्वीकृति क्र.: ${String(w.responses.admin_sanction_no)}`
-                            : '',
-                          w.responses?.admin_sanction_date || w.responses?.admin_sanction_no_date
-                            ? `स्वीकृति दि.: ${String(
-                                w.responses?.admin_sanction_date || w.responses?.admin_sanction_no_date
-                              )}`
-                            : '',
-                        ]
-                          .filter(Boolean)
-                          .join(' • ')}
-                      </div>
-                    )}
+                    {(() => {
+                      const isSch07 = w.scheme_id === 'SCH-07';
+                      const metaParts = [
+                        !isSch07 && w.responses?.village_name ? `ग्राम: ${String(w.responses.village_name)}` : '',
+                        !isSch07 && w.responses?.work_site ? `स्थल: ${String(w.responses.work_site)}` : '',
+                        w.responses?.agency ? `एजेंसी: ${String(w.responses.agency)}` : '',
+                        w.responses?.admin_sanction_no
+                          ? `स्वीकृति क्र.: ${String(w.responses.admin_sanction_no)}`
+                          : '',
+                        w.responses?.admin_sanction_date || w.responses?.admin_sanction_no_date
+                          ? `स्वीकृति दि.: ${String(
+                              w.responses?.admin_sanction_date || w.responses?.admin_sanction_no_date
+                            )}`
+                          : '',
+                      ].filter(Boolean);
+                      if (metaParts.length === 0) return null;
+                      return <div className="text-xs text-slate-500 mt-0.5">{metaParts.join(' • ')}</div>;
+                    })()}
                   </td>
                   <td data-label="Status">
                     <span

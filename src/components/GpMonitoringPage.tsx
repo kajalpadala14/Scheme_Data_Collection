@@ -4,6 +4,7 @@ import { useAuth } from '../context/AuthContext';
 import { MONITORING_EVALUATION_PARAMETERS } from '../data/dantewadaMasterData';
 import { rpc } from '../services/api';
 import { exportWorksToExcel, exportWorksToPdf } from '../utils/exportUtils';
+import { normalizeScheme07Work } from '../utils/scheme07Utils';
 import type { WorkItem } from '../types/portal';
 
 export function GpMonitoringPage() {
@@ -34,10 +35,15 @@ export function GpMonitoringPage() {
       return;
     }
     setLoading(true);
-    rpc<WorkItem[]>('listWorks', { gram_panchayat_id: gpId })
+    rpc<WorkItem[]>('listWorks', blockId ? { block_id: blockId } : {})
+      .then((list) =>
+        list
+          .map((w) => normalizeScheme07Work(w, gramPanchayats))
+          .filter((w) => w.gram_panchayat_id === gpId)
+      )
       .then(setWorks)
       .finally(() => setLoading(false));
-  }, [gpId]);
+  }, [gpId, blockId, gramPanchayats]);
 
   const selectedGp = gramPanchayats.find((g) => g.id === gpId);
   const schemeMap = new Map(schemes.map((s) => [s.id, s]));
@@ -153,28 +159,23 @@ export function GpMonitoringPage() {
                   <span className="text-xs font-mono text-slate-500">{w.id}</span>
                   <h3 className="text-base font-bold text-slate-900">{w.work_title}</h3>
                   <p className="text-xs text-slate-500">{schemeMap.get(w.scheme_id)?.name}</p>
-                  {(w.responses?.village_name ||
-                    w.responses?.work_site ||
-                    w.responses?.admin_sanction_no ||
-                    w.responses?.admin_sanction_date ||
-                    w.responses?.admin_sanction_no_date) && (
-                    <p className="text-xs text-slate-600 mt-1">
-                      {[
-                        w.responses?.village_name ? `ग्राम: ${String(w.responses.village_name)}` : '',
-                        w.responses?.work_site ? `कार्य स्थल: ${String(w.responses.work_site)}` : '',
-                        w.responses?.admin_sanction_no
-                          ? `प्रशासनिक स्वीकृति क्रमांक: ${String(w.responses.admin_sanction_no)}`
-                          : '',
-                        w.responses?.admin_sanction_date || w.responses?.admin_sanction_no_date
-                          ? `प्रशासनिक स्वीकृति दिनांक: ${String(
-                              w.responses?.admin_sanction_date || w.responses?.admin_sanction_no_date
-                            )}`
-                          : '',
-                      ]
-                        .filter(Boolean)
-                        .join(' • ')}
-                    </p>
-                  )}
+                  {(() => {
+                    const isSch07 = w.scheme_id === 'SCH-07';
+                    const metaParts = [
+                      !isSch07 && w.responses?.village_name ? `ग्राम: ${String(w.responses.village_name)}` : '',
+                      !isSch07 && w.responses?.work_site ? `कार्य स्थल: ${String(w.responses.work_site)}` : '',
+                      w.responses?.admin_sanction_no
+                        ? `प्रशासनिक स्वीकृति क्रमांक: ${String(w.responses.admin_sanction_no)}`
+                        : '',
+                      w.responses?.admin_sanction_date || w.responses?.admin_sanction_no_date
+                        ? `प्रशासनिक स्वीकृति दिनांक: ${String(
+                            w.responses?.admin_sanction_date || w.responses?.admin_sanction_no_date
+                          )}`
+                        : '',
+                    ].filter(Boolean);
+                    if (metaParts.length === 0) return null;
+                    return <p className="text-xs text-slate-600 mt-1">{metaParts.join(' • ')}</p>;
+                  })()}
                 </div>
                 <div className="text-right space-y-1.5">
                   <span className="inline-flex px-2.5 py-0.5 rounded-full text-xs font-semibold bg-blue-100 text-blue-800">
