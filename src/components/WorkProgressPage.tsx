@@ -398,6 +398,7 @@ export function WorkProgressPage({
                     <div className="font-medium text-slate-900">{w.work_title}</div>
                     {(w.responses?.village_name ||
                       w.responses?.work_site ||
+                      w.responses?.agency ||
                       w.responses?.admin_sanction_no ||
                       w.responses?.admin_sanction_date ||
                       w.responses?.admin_sanction_no_date) && (
@@ -405,6 +406,7 @@ export function WorkProgressPage({
                         {[
                           w.responses?.village_name ? `ग्राम: ${String(w.responses.village_name)}` : '',
                           w.responses?.work_site ? `स्थल: ${String(w.responses.work_site)}` : '',
+                          w.responses?.agency ? `एजेंसी: ${String(w.responses.agency)}` : '',
                           w.responses?.admin_sanction_no
                             ? `स्वीकृति क्र.: ${String(w.responses.admin_sanction_no)}`
                             : '',
@@ -602,6 +604,7 @@ export function WorkProgressPage({
                       ];
                       const extraLabelMap: Record<string, string> = {
                         sub_scheme: 'उप-योजना / मद',
+                        agency: 'एजेंसी',
                         work_type: 'कार्य का प्रकार',
                         sanction_amount: 'स्वीकृत राशि (₹)',
                         sanction_year: 'स्वीकृति वर्ष',
@@ -760,6 +763,7 @@ export function WorkProgressPage({
 
                   const extraLabelMap: Record<string, string> = {
                     sub_scheme: 'उप-योजना / मद',
+                    agency: 'एजेंसी',
                     work_type: 'कार्य का प्रकार',
                     sanction_amount: 'स्वीकृत राशि (₹)',
                     sanction_year: 'स्वीकृति वर्ष',

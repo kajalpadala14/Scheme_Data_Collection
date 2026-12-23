@@ -414,12 +414,19 @@ export function ReportsPage() {
                   <th>आवश्यक कार्यवाही/जिम्मेदार अधिकारी</th>
                   <th>पूर्णता की लक्ष्य तिथि</th>
                   <th>फोटोग्राफ (जियोटैग)</th>
+                  {(schemeId === 'SCH-07' ||
+                    works.some((w) => w.scheme_id === 'SCH-07' || Boolean(w.responses?.agency))) && (
+                    <th>एजेंसी</th>
+                  )}
                 </tr>
               </thead>
               <tbody>
                 {works.length === 0 ? (
                   <tr>
-                    <td colSpan={17} className="text-center py-8 text-slate-500 text-sm">
+                    <td
+                      colSpan={schemeId === 'SCH-07' ? 18 : 17}
+                      className="text-center py-8 text-slate-500 text-sm"
+                    >
                       चयनित फ़िल्टर के लिए कोई कार्य दर्ज नहीं है। (No works found for selected report criteria.)
                     </td>
                   </tr>
@@ -496,6 +503,10 @@ export function ReportsPage() {
                             'नहीं (0)'
                           )}
                         </td>
+                        {(schemeId === 'SCH-07' ||
+                          works.some((item) => item.scheme_id === 'SCH-07' || Boolean(item.responses?.agency))) && (
+                          <td data-label="एजेंसी">{resp(w, 'agency')}</td>
+                        )}
                       </tr>
                     );
                   })

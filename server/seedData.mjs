@@ -185,6 +185,37 @@ export const INITIAL_SCHEMES = [
     is_active: true,
     fields: DEFAULT_SCHEME_FIELDS('SCH-06'),
   },
+  {
+    id: 'SCH-07',
+    code: 'Scheme 07',
+    name: 'बस्तर विकास प्राधिकरण',
+    description: 'बस्तर विकास प्राधिकरण के अंतर्गत स्वीकृत एवं प्रगतिरत कार्यों की निगरानी।',
+    color: '#15803d',
+    is_active: true,
+    fields: [
+      {
+        id: 'SCH-07-f1',
+        field_key: 'agency',
+        label_en: 'Agency',
+        label_hi: 'एजेंसी',
+        field_type: 'text',
+        options: [],
+        required: true,
+        order_index: 0,
+        section_en: 'Work Identification & Approval',
+      },
+      ...DEFAULT_SCHEME_FIELDS('SCH-07'),
+    ],
+  },
+  {
+    id: 'SCH-08',
+    code: 'Scheme 08',
+    name: 'नियद नेल्लानार योजना',
+    description: 'नियद नेल्लानार योजना के अंतर्गत स्वीकृत एवं प्रगतिरत कार्यों की निगरानी।',
+    color: '#c2410c',
+    is_active: true,
+    fields: DEFAULT_SCHEME_FIELDS('SCH-08'),
+  },
 ];
 
 export const INITIAL_BLOCKS = [

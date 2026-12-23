@@ -201,13 +201,14 @@ export function DashboardPage({ schemeId, onNavigate }: DashboardPageProps) {
 
   const schemeList = schemes.map((sch) => {
     const match = stats?.byScheme?.find((s) => s.scheme_id === sch.id);
+    const fallbackWorks = !match ? allWorks.filter((w) => w.scheme_id === sch.id) : [];
     return {
       scheme_id: sch.id,
       code: sch.code,
       name: sch.name,
       color: sch.color,
-      completed: match?.completed ?? 0,
-      total: match?.total ?? 0,
+      completed: match ? match.completed : fallbackWorks.filter((w) => w.status === 'Completed').length,
+      total: match ? match.total : fallbackWorks.length,
     };
   });
 

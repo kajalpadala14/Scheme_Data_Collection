@@ -191,6 +191,7 @@ function buildRows(
   const blockMap = new Map(blocks.map((b) => [b.id, b.name_hi || b.name_en]));
   const gpMap = new Map(gramPanchayats.map((g) => [g.id, g.name_hi || g.name_en]));
 
+  const hasAgency = works.some((w) => w.scheme_id === 'SCH-07' || Boolean(respStr(w, 'agency')));
   return works.map((w, idx) => ({
     'क्र.': idx + 1,
     'ग्राम पंचायत का नाम': gpMap.get(w.gram_panchayat_id) || w.gram_panchayat_id,
@@ -218,6 +219,7 @@ function buildRows(
     'आवश्यक कार्यवाही/जिम्मेदार अधिकारी': respStr(w, 'required_action_officer') || '-',
     'पूर्णता की लक्ष्य तिथि': respStr(w, 'target_completion_date') || '-',
     'फोटोग्राफ (जियोटैग)': w.attachments?.length ? `हाँ (${w.attachments.length})` : 'नहीं (0)',
+    ...(hasAgency ? { 'एजेंसी': respStr(w, 'agency') || '-' } : {}),
     'Work ID': w.id,
     'योजना (Scheme)': schemeMap.get(w.scheme_id) || w.scheme_id,
     'विकासखंड (Block)': blockMap.get(w.block_id) || w.block_id,
@@ -249,6 +251,7 @@ export async function exportWorksToPdf(
 ) {
   const gpMap = new Map(gramPanchayats.map((g) => [g.id, g.name_hi || g.name_en]));
 
+  const hasAgency = works.some((w) => w.scheme_id === 'SCH-07' || Boolean(respStr(w, 'agency')));
   const rowHtmlList = works.map(
     (w, idx) => `
       <tr style="background:${idx % 2 === 0 ? '#ffffff' : '#f8fafc'};">
@@ -269,6 +272,7 @@ export async function exportWorksToPdf(
         <td style="border:1px solid #cbd5e1;padding:5px;">${esc(respStr(w, 'required_action_officer') || '—')}</td>
         <td style="border:1px solid #cbd5e1;padding:5px;">${esc(respStr(w, 'target_completion_date') || '—')}</td>
         <td style="border:1px solid #cbd5e1;padding:5px;text-align:center;">${w.attachments?.length ? `हाँ (${w.attachments.length})` : 'नहीं (0)'}</td>
+        ${hasAgency ? `<td style="border:1px solid #cbd5e1;padding:5px;">${esc(respStr(w, 'agency') || '—')}</td>` : ''}
       </tr>`
   );
 
@@ -300,6 +304,7 @@ export async function exportWorksToPdf(
       <th style="border:1px solid #1e3a8a;padding:6px;">जिम्मेदार अधिकारी</th>
       <th style="border:1px solid #1e3a8a;padding:6px;">लक्ष्य तिथि</th>
       <th style="border:1px solid #1e3a8a;padding:6px;">फोटोग्राफ</th>
+      ${hasAgency ? '<th style="border:1px solid #1e3a8a;padding:6px;">एजेंसी</th>' : ''}
     </tr>
   `;
 

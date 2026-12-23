@@ -142,6 +142,8 @@ function initSchemaAndSeed_(ss) {
       ['SCH-04', 'Scheme 04', 'मुख्यमंत्री समग्र ग्रामीण विकास योजना', 'मुख्यमंत्री समग्र ग्रामीण विकास योजना के अंतर्गत स्वीकृत कार्यों की निगरानी।', '#b45309'],
       ['SCH-05', 'Scheme 05', 'क्षमता विकास योजना', 'क्षमता विकास योजना के अंतर्गत गतिविधियों एवं कार्यों की प्रगति निगरानी।', '#be123c'],
       ['SCH-06', 'Scheme 06', 'जिला पंचायत विकास निधि', 'जिला पंचायत विकास निधि के अंतर्गत स्वीकृत एवं प्रगतिरत कार्यों की निगरानी।', '#0369a1'],
+      ['SCH-07', 'Scheme 07', 'बस्तर विकास प्राधिकरण', 'बस्तर विकास प्राधिकरण के अंतर्गत स्वीकृत एवं प्रगतिरत कार्यों की निगरानी।', '#15803d'],
+      ['SCH-08', 'Scheme 08', 'नियद नेल्लानार योजना', 'नियद नेल्लानार योजना के अंतर्गत स्वीकृत एवं प्रगतिरत कार्यों की निगरानी।', '#c2410c'],
     ];
     schemeList.forEach((s) => schemesSheet.appendRow([s[0], s[1], s[2], s[3], s[4], true, '[]']));
   }
@@ -166,7 +168,7 @@ function initSchemaAndSeed_(ss) {
 }
 
 /**
- * Sync all active works into the user-facing 16-column DATA_Collection tab.
+ * Sync all active works into the user-facing 17-column DATA_Collection tab.
  */
 function syncDataCollectionTab_(ss) {
   const sheet = ss.getSheetByName(DATA_COLLECTION_SHEET);
@@ -175,10 +177,10 @@ function syncDataCollectionTab_(ss) {
   const works = readTable_(ss, 'works').filter((w) => !(w.is_deleted === true || w.is_deleted === 'true'));
   const atts = readTable_(ss, 'attachments');
 
-  // Preserve Row 1 header, clear rows 2+ (16 columns: A to P)
+  // Preserve Row 1 header, clear rows 2+ (17 columns: A to Q)
   const lastRow = sheet.getLastRow();
   if (lastRow > 1) {
-    sheet.getRange(2, 1, lastRow - 1, 16).clearContent();
+    sheet.getRange(2, 1, lastRow - 1, 17).clearContent();
   }
 
   works.forEach((w, idx) => {
@@ -187,7 +189,7 @@ function syncDataCollectionTab_(ss) {
     const workPhotos = atts.filter((a) => a.work_id === w.id).map((a) => a.url);
     const gpDisplay = resp.gp_name || resp.gram_panchayat_name || w.gram_panchayat_id;
 
-    sheet.getRange(idx + 2, 1, 1, 16).setValues([[
+    sheet.getRange(idx + 2, 1, 1, 17).setValues([[
       idx + 1,
       gpDisplay,
       w.work_title,
@@ -204,6 +206,7 @@ function syncDataCollectionTab_(ss) {
       resp.required_action_officer || '',
       resp.target_completion_date || '',
       workPhotos.length ? workPhotos.join('\n') : 'नहीं',
+      resp.agency || '',
     ]]);
   });
 }
