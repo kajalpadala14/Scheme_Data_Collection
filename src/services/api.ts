@@ -1,3 +1,4 @@
+import localSchemesFallback from '../data/localSchemesFallback.json';
 import type { DistrictDashboardStats, WorkItem } from '../types/portal';
 
 const TOKEN_KEY = 'zp_dantewada_token';
@@ -5,6 +6,84 @@ const LOCAL_TOKEN_KEY = 'zp_dantewada_local_token';
 export const SESSION_EXPIRED_EVENT = 'zp:session-expired';
 
 const LOCAL_SCHEMES = new Set(['SCH-04', 'SCH-07']);
+
+function isLocalhostEnv(): boolean {
+  if (typeof window === 'undefined') return false;
+  const host = window.location.hostname;
+  return host === 'localhost' || host === '127.0.0.1';
+}
+
+function getFallbackWorks(payload: Record<string, unknown> = {}): WorkItem[] {
+  let list = (localSchemesFallback as unknown as WorkItem[]).map((w) => ({
+    ...w,
+    attachments: w.attachments || [],
+    progress_logs: w.progress_logs || [],
+  }));
+  const schemeId = String(payload.scheme_id || '');
+  const blockId = String(payload.block_id || '');
+  const gpId = String(payload.gram_panchayat_id || '');
+  const status = String(payload.status || '');
+  const search = String(payload.search || '').trim().toLowerCase();
+
+  if (schemeId) list = list.filter((w) => w.scheme_id === schemeId);
+  if (blockId) list = list.filter((w) => w.block_id === blockId);
+  if (gpId) list = list.filter((w) => w.gram_panchayat_id === gpId);
+  if (status) list = list.filter((w) => w.status === status);
+  if (search) {
+    list = list.filter(
+      (w) =>
+        w.id.toLowerCase().includes(search) ||
+        w.work_title.toLowerCase().includes(search) ||
+        (w.work_code || '').toLowerCase().includes(search)
+    );
+  }
+  return list;
+}
+
+function computeFallbackStats(schemeId = ''): DistrictDashboardStats {
+  const list = getFallbackWorks(schemeId ? { scheme_id: schemeId } : {});
+  const totalWorks = list.length;
+  const notStartedWorks = list.filter((w) => w.status === 'Not Started').length;
+  const ongoingWorks = list.filter((w) => w.status === 'Ongoing').length;
+  const completedWorks = list.filter((w) => w.status === 'Completed').length;
+  const onHoldWorks = list.filter((w) => w.status === 'On Hold').length;
+  const overallProgress = totalWorks
+    ? Math.round(list.reduce((s, w) => s + Number(w.progress_percent || 0), 0) / totalWorks)
+    : 0;
+
+  const schemeIds = ['SCH-04', 'SCH-07'];
+  const byScheme = schemeIds.map((sid) => {
+    const sw = list.filter((w) => w.scheme_id === sid);
+    const total = sw.length;
+    return {
+      scheme_id: sid,
+      name: sid === 'SCH-04' ? 'मुख्यमंत्री समग्र ग्रामीण विकास योजना' : 'बस्तर विकास प्राधिकरण',
+      total,
+      ongoing: sw.filter((w) => w.status === 'Ongoing').length,
+      completed: sw.filter((w) => w.status === 'Completed').length,
+      avgProgress: total
+        ? Math.round(sw.reduce((s, w) => s + Number(w.progress_percent || 0), 0) / total)
+        : 0,
+    };
+  });
+
+  return {
+    totalSchemes: 8,
+    totalBlocks: 4,
+    totalGramPanchayats: 170,
+    totalWorks,
+    notStartedWorks,
+    ongoingWorks,
+    completedWorks,
+    onHoldWorks,
+    overallProgress,
+    byScheme,
+    byBlock: [],
+    byGP: [],
+    recentUpdates: [],
+    latestPhotos: [],
+  };
+}
 
 export function isSessionExpiredError(message: string): boolean {
   const lower = message.toLowerCase();
@@ -58,7 +137,14 @@ async function rawRpc<T = unknown>(
     body: JSON.stringify({ action, token, payload }),
   });
 
-  const json = await res.json();
+  const text = await res.text();
+  let json: { ok?: boolean; data?: T; error?: string };
+  try {
+    json = JSON.parse(text) as { ok?: boolean; data?: T; error?: string };
+  } catch {
+    throw new Error(`Invalid server response (${res.status}) for ${action}`);
+  }
+
   if (!json.ok) {
     const errorMessage = json.error || `Request failed (${action})`;
     if (
@@ -90,7 +176,13 @@ export async function rpc<T = unknown>(
   payload: Record<string, unknown> = {}
 ): Promise<T> {
   const appsScriptUrl = getAppsScriptUrl();
+  const useLocalBackend = isLocalhostEnv();
+
   if (!appsScriptUrl) {
+    if (!useLocalBackend) {
+      if (action === 'listWorks') return getFallbackWorks(payload) as T;
+      if (action === 'getDashboardStats') return computeFallbackStats(String(payload.scheme_id || '')) as T;
+    }
     return rawRpc<T>('/api/rpc', 'application/json', getToken(), action, payload);
   }
 
@@ -102,7 +194,7 @@ export async function rpc<T = unknown>(
   if (action === 'login') {
     const [remoteRes, localRes] = await Promise.all([
       remoteCall<{ token: string; user: unknown; bootstrap: unknown }>(),
-      localCall<{ token: string }>('login', payload, false).catch(() => null),
+      useLocalBackend ? localCall<{ token: string }>('login', payload, false).catch(() => null) : Promise.resolve(null),
     ]);
     if (localRes?.token) {
       setLocalToken(localRes.token);
@@ -111,13 +203,13 @@ export async function rpc<T = unknown>(
   }
 
   if (action === 'logout') {
-    await Promise.allSettled([remoteCall(), localCall()]);
+    await Promise.allSettled(useLocalBackend ? [remoteCall(), localCall()] : [remoteCall()]);
     setToken(null);
     return undefined as T;
   }
 
-  // Route Scheme 04 and Scheme 07 mutations/queries to local Express backend (server/db.json)
   if (
+    useLocalBackend &&
     (action === 'saveWork' ||
       action === 'updateWorkProgress' ||
       action === 'uploadAttachment' ||
@@ -130,14 +222,19 @@ export async function rpc<T = unknown>(
   if (action === 'listWorks') {
     const schemeId = String(payload.scheme_id || '');
     if (LOCAL_SCHEMES.has(schemeId)) {
-      return localCall<T>(action, payload, true);
+      if (useLocalBackend) {
+        return localCall<T>(action, payload, true);
+      }
+      return getFallbackWorks(payload) as T;
     }
     if (schemeId) {
       return remoteCall<T>();
     }
     const [remoteWorks, localWorks] = await Promise.all([
       remoteCall<WorkItem[]>(),
-      localCall<WorkItem[]>('listWorks', payload, true),
+      useLocalBackend
+        ? localCall<WorkItem[]>('listWorks', payload, true)
+        : Promise.resolve(getFallbackWorks(payload)),
     ]);
     const merged = [
       ...remoteWorks.filter((w) => !LOCAL_SCHEMES.has(w.scheme_id)),
@@ -149,18 +246,20 @@ export async function rpc<T = unknown>(
   if (action === 'getDashboardStats') {
     const schemeId = String(payload.scheme_id || '');
     if (LOCAL_SCHEMES.has(schemeId)) {
-      return localCall<T>(action, payload, true);
+      if (useLocalBackend) {
+        return localCall<T>(action, payload, true);
+      }
+      return computeFallbackStats(schemeId) as T;
     }
     if (schemeId) {
       return remoteCall<T>();
     }
     const [remoteStats, localStats] = await Promise.all([
       remoteCall<DistrictDashboardStats>(),
-      localCall<DistrictDashboardStats>('getDashboardStats', payload, true),
+      useLocalBackend
+        ? localCall<DistrictDashboardStats>('getDashboardStats', payload, true)
+        : Promise.resolve(computeFallbackStats()),
     ]);
-    if (!localStats) {
-      return remoteStats as T;
-    }
 
     const localSchemeMap = new Map(localStats.byScheme.map((s) => [s.scheme_id, s]));
     const byScheme = remoteStats.byScheme.map((s) =>
