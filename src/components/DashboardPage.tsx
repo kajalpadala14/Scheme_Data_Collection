@@ -54,7 +54,7 @@ export function DashboardPage({ schemeId, onNavigate }: DashboardPageProps) {
 
   useEffect(() => {
     let active = true;
-    const cacheKey = `zp_dantewada_stats_${schemeId || 'all'}`;
+    const cacheKey = `zp_dantewada_stats_v2_${schemeId || 'all'}`;
     let hasCached = false;
     try {
       const raw = sessionStorage.getItem(cacheKey);
@@ -81,9 +81,41 @@ export function DashboardPage({ schemeId, onNavigate }: DashboardPageProps) {
       .then(([s, wList]) => {
         if (active) {
           let enrichedStats = s;
-          if ((!s.byGP || s.byGP.length === 0) && wList.length > 0) {
+          if (wList.length > 0) {
+            const notStartedWorks = wList.filter((w) => w.status === 'Not Started').length;
+            const ongoingWorks = wList.filter((w) => w.status === 'Ongoing').length;
+            const completedWorks = wList.filter((w) => w.status === 'Completed').length;
+            const onHoldWorks = wList.filter((w) => w.status === 'On Hold').length;
+            const totalWorks = wList.length;
+            const overallProgress = Math.round(
+              wList.reduce((sum, w) => sum + Number(w.progress_percent || 0), 0) / totalWorks
+            );
+
+            const byScheme = schemes.map((sch) => {
+              const sw = wList.filter((w) => w.scheme_id === sch.id);
+              const total = sw.length;
+              const ongoing = sw.filter((w) => w.status === 'Ongoing').length;
+              const completed = sw.filter((w) => w.status === 'Completed').length;
+              const avgProgress = total
+                ? Math.round(sw.reduce((sum, w) => sum + Number(w.progress_percent || 0), 0) / total)
+                : 0;
+              return { scheme_id: sch.id, name: sch.name, total, ongoing, completed, avgProgress };
+            });
+
+            const byBlock = blocks.map((blk) => {
+              const bw = wList.filter((w) => w.block_id === blk.id);
+              const total = bw.length;
+              const ongoing = bw.filter((w) => w.status === 'Ongoing').length;
+              const completed = bw.filter((w) => w.status === 'Completed').length;
+              const avgProgress = total
+                ? Math.round(bw.reduce((sum, w) => sum + Number(w.progress_percent || 0), 0) / total)
+                : 0;
+              return { block_id: blk.id, name_en: blk.name_en, total, ongoing, completed, avgProgress };
+            });
+
             const gpStatsMap = new Map<string, { total: number; completed: number; sum: number; block_id: string }>();
             for (const w of wList) {
+              if (!w.gram_panchayat_id) continue;
               const cur = gpStatsMap.get(w.gram_panchayat_id) || {
                 total: 0,
                 completed: 0,
@@ -95,16 +127,26 @@ export function DashboardPage({ schemeId, onNavigate }: DashboardPageProps) {
               cur.sum += Number(w.progress_percent || 0);
               gpStatsMap.set(w.gram_panchayat_id, cur);
             }
+            const byGP = Array.from(gpStatsMap.entries()).map(([gid, st]) => ({
+              gram_panchayat_id: gid,
+              name_en: gid,
+              block_id: st.block_id,
+              total: st.total,
+              completed: st.completed,
+              avgProgress: st.total ? Math.round(st.sum / st.total) : 0,
+            }));
+
             enrichedStats = {
               ...s,
-              byGP: Array.from(gpStatsMap.entries()).map(([gid, st]) => ({
-                gram_panchayat_id: gid,
-                name_en: gid,
-                block_id: st.block_id,
-                total: st.total,
-                completed: st.completed,
-                avgProgress: st.total ? Math.round(st.sum / st.total) : 0,
-              })),
+              totalWorks,
+              notStartedWorks,
+              ongoingWorks,
+              completedWorks,
+              onHoldWorks,
+              overallProgress,
+              byScheme,
+              byBlock,
+              byGP,
             };
           }
           const visibleWorks = schemeId ? wList : [];

@@ -341,7 +341,7 @@ app.post('/api/rpc', (req, res) => {
         responses = {},
       } = payload;
 
-      if (!scheme_id || !block_id || !gram_panchayat_id || !String(work_title || '').trim()) {
+      if (!scheme_id || !block_id || (!gram_panchayat_id && scheme_id !== 'SCH-07') || !String(work_title || '').trim()) {
         return res.status(400).json({
           ok: false,
           error: 'Scheme, Block, Gram Panchayat, and Work Title are required.',
