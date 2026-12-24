@@ -137,19 +137,22 @@ function initSchemaAndSeed_(ss) {
   }
 
   const schemesSheet = ss.getSheetByName('schemes');
-  if (schemesSheet.getLastRow() < 2) {
-    const schemeList = [
-      ['SCH-01', 'Scheme 01', 'अटल डिजिटल सुविधा केंद्र', 'अटल डिजिटल सुविधा केंद्र निर्माण एवं कार्य प्रगति निगरानी मॉड्यूल।', '#1d4ed8'],
-      ['SCH-02', 'Scheme 02', 'नवीन ग्राम पंचायत भवन', 'नवीन ग्राम पंचायत भवन निर्माण एवं प्रगति निगरानी मॉड्यूल।', '#0f766e'],
-      ['SCH-03', 'Scheme 03', 'महतारी सदन', 'महतारी सदन निर्माण एवं कार्य प्रगति निगरानी मॉड्यूल।', '#7c3aed'],
-      ['SCH-04', 'Scheme 04', 'मुख्यमंत्री समग्र ग्रामीण विकास योजना', 'मुख्यमंत्री समग्र ग्रामीण विकास योजना के अंतर्गत स्वीकृत कार्यों की निगरानी।', '#b45309'],
-      ['SCH-05', 'Scheme 05', 'क्षमता विकास योजना', 'क्षमता विकास योजना के अंतर्गत गतिविधियों एवं कार्यों की प्रगति निगरानी।', '#be123c'],
-      ['SCH-06', 'Scheme 06', 'जिला पंचायत विकास निधि', 'जिला पंचायत विकास निधि के अंतर्गत स्वीकृत एवं प्रगतिरत कार्यों की निगरानी।', '#0369a1'],
-      ['SCH-07', 'Scheme 07', 'बस्तर विकास प्राधिकरण', 'बस्तर विकास प्राधिकरण के अंतर्गत स्वीकृत एवं प्रगतिरत कार्यों की निगरानी।', '#15803d'],
-      ['SCH-08', 'Scheme 08', 'नियद नेल्लानार योजना', 'नियद नेल्लानार योजना के अंतर्गत स्वीकृत एवं प्रगतिरत कार्यों की निगरानी।', '#c2410c'],
-    ];
-    schemeList.forEach((s) => schemesSheet.appendRow([s[0], s[1], s[2], s[3], s[4], true, '[]']));
-  }
+  const existingSchemeIds = new Set(readTable_(ss, 'schemes').map((s) => String(s.id || '')));
+  const schemeList = [
+    ['SCH-01', 'Scheme 01', 'अटल डिजिटल सुविधा केंद्र', 'अटल डिजिटल सुविधा केंद्र निर्माण एवं कार्य प्रगति निगरानी मॉड्यूल।', '#1d4ed8'],
+    ['SCH-02', 'Scheme 02', 'नवीन ग्राम पंचायत भवन', 'नवीन ग्राम पंचायत भवन निर्माण एवं प्रगति निगरानी मॉड्यूल।', '#0f766e'],
+    ['SCH-03', 'Scheme 03', 'महतारी सदन', 'महतारी सदन निर्माण एवं कार्य प्रगति निगरानी मॉड्यूल।', '#7c3aed'],
+    ['SCH-04', 'Scheme 04', 'मुख्यमंत्री समग्र ग्रामीण विकास योजना', 'मुख्यमंत्री समग्र ग्रामीण विकास योजना के अंतर्गत स्वीकृत कार्यों की निगरानी।', '#b45309'],
+    ['SCH-05', 'Scheme 05', 'क्षमता विकास योजना', 'क्षमता विकास योजना के अंतर्गत गतिविधियों एवं कार्यों की प्रगति निगरानी।', '#be123c'],
+    ['SCH-06', 'Scheme 06', 'जिला पंचायत विकास निधि', 'जिला पंचायत विकास निधि के अंतर्गत स्वीकृत एवं प्रगतिरत कार्यों की निगरानी।', '#0369a1'],
+    ['SCH-07', 'Scheme 07', 'बस्तर विकास प्राधिकरण', 'बस्तर विकास प्राधिकरण के अंतर्गत स्वीकृत एवं प्रगतिरत कार्यों की निगरानी।', '#15803d'],
+    ['SCH-08', 'Scheme 08', 'नियद नेल्लानार योजना', 'नियद नेल्लानार योजना के अंतर्गत स्वीकृत एवं प्रगतिरत कार्यों की निगरानी।', '#c2410c'],
+  ];
+  schemeList.forEach((s) => {
+    if (!existingSchemeIds.has(s[0])) {
+      schemesSheet.appendRow([s[0], s[1], s[2], s[3], s[4], true, '[]']);
+    }
+  });
 
   const blockSheet = ss.getSheetByName('blocks');
   if (blockSheet.getLastRow() < 2) {
@@ -568,7 +571,20 @@ function handleDeleteProgressLog_(ss, user, payload) {
 
 function handleSaveScheme_(ss, user, payload) {
   if (user.role_id !== 'district_admin') return { ok: false, error: 'Unauthorized' };
-  updateObjById_(ss, 'schemes', 'id', payload.id, { name: payload.name, description: payload.description, color: payload.color, fields_json: JSON.stringify(payload.fields || []) });
+  const existing = readTable_(ss, 'schemes').find((s) => s.id === payload.id);
+  if (existing) {
+    updateObjById_(ss, 'schemes', 'id', payload.id, { name: payload.name, description: payload.description, color: payload.color, fields_json: JSON.stringify(payload.fields || []) });
+  } else {
+    appendObj_(ss, 'schemes', {
+      id: payload.id,
+      code: payload.code || payload.id,
+      name: payload.name,
+      description: payload.description || '',
+      color: payload.color || '#1d4ed8',
+      is_active: true,
+      fields_json: JSON.stringify(payload.fields || []),
+    });
+  }
   return { ok: true };
 }
 
