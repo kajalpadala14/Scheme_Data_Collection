@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 import {
   INITIAL_BLOCKS,
   INITIAL_GRAM_PANCHAYATS,
+  INITIAL_MONITORING_PARAMETERS,
   INITIAL_ROLES,
   INITIAL_SCHEMES,
   INITIAL_USERS,
@@ -27,6 +28,7 @@ function loadDb() {
       schemes: INITIAL_SCHEMES,
       blocks: INITIAL_BLOCKS,
       gram_panchayats: INITIAL_GRAM_PANCHAYATS,
+      monitoring_parameters: INITIAL_MONITORING_PARAMETERS,
       users: INITIAL_USERS,
       works: [],
       attachments: [],
@@ -47,6 +49,10 @@ function loadDb() {
   if (!parsed.schemes) {
     fs.unlinkSync(DB_PATH);
     return loadDb();
+  }
+  if (!parsed.monitoring_parameters) {
+    parsed.monitoring_parameters = INITIAL_MONITORING_PARAMETERS;
+    saveDb(parsed);
   }
   return parsed;
 }
@@ -284,6 +290,7 @@ app.post('/api/rpc', (req, res) => {
           schemes: db.schemes,
           blocks: db.blocks,
           gram_panchayats: db.gram_panchayats,
+          monitoring_parameters: db.monitoring_parameters || INITIAL_MONITORING_PARAMETERS,
           settings: db.settings,
         },
       });

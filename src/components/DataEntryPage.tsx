@@ -1,7 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { CheckCircle2, FileText, Save, Trash2, Upload } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
-import { MONITORING_EVALUATION_PARAMETERS } from '../data/dantewadaMasterData';
 import { rpc } from '../services/api';
 import type { Attachment, WorkItem, WorkStatus } from '../types/portal';
 
@@ -16,7 +15,7 @@ interface DataEntryPageProps {
   onSaved: () => void;
 }
 
-const STANDARD_RESPONSE_KEYS = [
+const BASE_STANDARD_RESPONSE_KEYS = [
   'village_name',
   'work_site',
   'admin_sanction_no',
@@ -28,7 +27,6 @@ const STANDARD_RESPONSE_KEYS = [
   'required_action_officer',
   'target_completion_date',
   'work_evaluation',
-  ...MONITORING_EVALUATION_PARAMETERS.map((p) => p.key),
   'work_progress_evaluation_remark',
   'quality_evaluation_remark',
   'final_evaluation_remark',
@@ -44,7 +42,11 @@ function fileToBase64(file: File): Promise<string> {
 }
 
 export function DataEntryPage({ initialSchemeId, onSaved }: DataEntryPageProps) {
-  const { user, schemes, blocks, gramPanchayats, lang } = useAuth();
+  const { user, schemes, blocks, gramPanchayats, monitoringParameters, lang } = useAuth();
+  const STANDARD_RESPONSE_KEYS = useMemo(
+    () => [...BASE_STANDARD_RESPONSE_KEYS, ...monitoringParameters.map((p) => p.key)],
+    [monitoringParameters]
+  );
 
   const lockedBlock = user?.role_id !== 'district_admin' ? user?.block_id || '' : '';
   const lockedGp = user?.role_id === 'gp_user' ? user?.gram_panchayat_id || '' : '';
@@ -137,7 +139,7 @@ export function DataEntryPage({ initialSchemeId, onSaved }: DataEntryPageProps) 
       ...(isDelayReasonRequired
         ? ([['delay_reason', '11. प्रगति नहीं होने/मंद का सटीक कारण']] as Array<[string, string]>)
         : []),
-      ...MONITORING_EVALUATION_PARAMETERS.map((p, idx): [string, string] => [
+      ...monitoringParameters.map((p, idx): [string, string] => [
         p.key,
         `${idx + 1}. ${p.label_hi}`,
       ]),
@@ -502,7 +504,7 @@ export function DataEntryPage({ initialSchemeId, onSaved }: DataEntryPageProps) 
                     : 'Three evaluation parameters applicable across all schemes:'}
                 </p>
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                  {MONITORING_EVALUATION_PARAMETERS.map((param, idx) => (
+                  {monitoringParameters.map((param, idx) => (
                     <div key={param.key}>
                       <label htmlFor={`de-${param.key}`} className="block text-sm font-semibold text-slate-700 mb-1">
                         {idx + 1}. {lang === 'hi' ? param.label_hi : `${param.label_en} (${param.label_hi})`}{' '}

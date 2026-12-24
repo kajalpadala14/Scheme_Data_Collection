@@ -10,6 +10,24 @@ export const INITIAL_ROLES = [
   { id: 'gp_user', label_en: 'Gram Panchayat-level User', label_hi: 'ग्राम पंचायत स्तरीय उपयोगकर्ता' },
 ];
 
+export const INITIAL_MONITORING_PARAMETERS = [
+  {
+    key: 'work_progress_evaluation',
+    label_hi: 'कार्य प्रगति मूल्यांकन (भौतिक सत्यापन)',
+    label_en: 'Work Progress Evaluation (Physical Verification)',
+  },
+  {
+    key: 'quality_evaluation',
+    label_hi: 'गुणवत्ता मूल्यांकन (तकनीकी एवं गुणवत्ता परीक्षण)',
+    label_en: 'Quality Evaluation (Technical & Quality Testing)',
+  },
+  {
+    key: 'final_evaluation',
+    label_hi: 'अंतिम मूल्यांकन (कार्य पूर्णता एवं अंतिम सत्यापन)',
+    label_en: 'Final Evaluation (Work Completion & Final Verification)',
+  },
+];
+
 const DEFAULT_SCHEME_FIELDS = (schemeId) => [
   {
     id: `${schemeId}-f2`,

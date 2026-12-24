@@ -1,7 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Eye, FileSpreadsheet, FileText, Pencil, RotateCcw, Save, Search, SlidersHorizontal, Trash2, TrendingUp, Upload, X } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
-import { MONITORING_EVALUATION_PARAMETERS } from '../data/dantewadaMasterData';
 import { rpc } from '../services/api';
 import type { Attachment, WorkItem, WorkStatus } from '../types/portal';
 import { exportWorksToExcel, exportWorksToPdf } from '../utils/exportUtils';
@@ -23,7 +22,7 @@ export function WorkProgressPage({
   initialStatus = '',
   embedded = false,
 }: WorkProgressPageProps) {
-  const { schemes, blocks, gramPanchayats, hasRole, lang } = useAuth();
+  const { schemes, blocks, gramPanchayats, monitoringParameters, hasRole, lang } = useAuth();
 
   const [schemeFilter, setSchemeFilter] = useState(initialSchemeId);
   const [blockFilter, setBlockFilter] = useState(initialBlockId);
@@ -435,7 +434,7 @@ export function WorkProgressPage({
                 <th>Block / GP</th>
                 <th>Work Title</th>
                 <th>Status</th>
-                {MONITORING_EVALUATION_PARAMETERS.map((p) => (
+                {monitoringParameters.map((p) => (
                   <th key={p.key}>{p.label_hi}</th>
                 ))}
                 <th>Photos</th>
@@ -490,7 +489,7 @@ export function WorkProgressPage({
                       {w.status}
                     </span>
                   </td>
-                  {MONITORING_EVALUATION_PARAMETERS.map((p) => {
+                  {monitoringParameters.map((p) => {
                     const val = String(w.responses?.[p.key] ?? '').trim();
                     return (
                       <td key={p.key} data-label={p.label_hi} className="text-xs text-slate-700 max-w-[180px] break-words">
@@ -650,7 +649,7 @@ export function WorkProgressPage({
                         { key: 'delay_reason', label: 'प्रगति नहीं होने/विलंब का सटीक कारण', type: 'textarea' },
                         { key: 'required_action_officer', label: 'आवश्यक कार्यवाही/जिम्मेदार अधिकारी' },
                         { key: 'target_completion_date', label: 'पूर्णता की लक्ष्य तिथि' },
-                        ...MONITORING_EVALUATION_PARAMETERS.map((p) => ({
+                        ...monitoringParameters.map((p) => ({
                           key: p.key,
                           label: p.label_hi,
                           type: 'textarea' as const,
@@ -809,7 +808,7 @@ export function WorkProgressPage({
                     { key: 'delay_reason', label: 'प्रगति नहीं होने/विलंब का सटीक कारण' },
                     { key: 'required_action_officer', label: 'आवश्यक कार्यवाही/जिम्मेदार अधिकारी' },
                     { key: 'target_completion_date', label: 'पूर्णता की लक्ष्य तिथि' },
-                    ...MONITORING_EVALUATION_PARAMETERS.map((p) => ({
+                    ...monitoringParameters.map((p) => ({
                       key: p.key,
                       label: p.label_hi,
                     })),

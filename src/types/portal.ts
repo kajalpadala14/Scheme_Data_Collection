@@ -11,6 +11,12 @@ export type FieldType =
   | 'checkbox'
   | 'textarea';
 
+export interface MonitoringEvaluationParameter {
+  key: string;
+  label_hi: string;
+  label_en: string;
+}
+
 export interface Role {
   id: RoleId;
   label_en: string;

@@ -118,6 +118,7 @@ function initSchemaAndSeed_(ss) {
     schemes: ['id', 'code', 'name', 'description', 'color', 'is_active', 'fields_json'],
     blocks: ['id', 'code', 'name_en', 'name_hi', 'is_active'],
     gram_panchayats: ['id', 'block_id', 'name_en', 'name_hi', 'lgd_code', 'is_active'],
+    monitoring_parameters: ['key', 'label_hi', 'label_en'],
     works: ['id', 'scheme_id', 'block_id', 'gram_panchayat_id', 'work_title', 'work_code', 'status', 'progress_percent', 'responses_json', 'created_by', 'created_by_name', 'is_deleted', 'created_at', 'updated_at'],
     progress_logs: ['id', 'work_id', 'status', 'progress_percent', 'remarks', 'updated_by', 'updated_by_id', 'created_at'],
     attachments: ['id', 'work_id', 'scheme_id', 'file_name', 'file_type', 'file_size', 'url', 'drive_file_id', 'uploaded_by', 'uploaded_at'],
@@ -154,6 +155,13 @@ function initSchemaAndSeed_(ss) {
     blockSheet.appendRow(['BLK-GDM', 'GDM', 'Geedam', 'गीदम', true]);
     blockSheet.appendRow(['BLK-KTK', 'KTK', 'Katekalyan', 'कटेकल्याण', true]);
     blockSheet.appendRow(['BLK-KKD', 'KKD', 'Kuakonda', 'कुआकोंडा', true]);
+  }
+
+  const mpSheet = ss.getSheetByName('monitoring_parameters');
+  if (mpSheet.getLastRow() < 2) {
+    mpSheet.appendRow(['work_progress_evaluation', 'कार्य प्रगति मूल्यांकन (भौतिक सत्यापन)', 'Work Progress Evaluation (Physical Verification)']);
+    mpSheet.appendRow(['quality_evaluation', 'गुणवत्ता मूल्यांकन (तकनीकी एवं गुणवत्ता परीक्षण)', 'Quality Evaluation (Technical & Quality Testing)']);
+    mpSheet.appendRow(['final_evaluation', 'अंतिम मूल्यांकन (कार्य पूर्णता एवं अंतिम सत्यापन)', 'Final Evaluation (Work Completion & Final Verification)']);
   }
 
   const userSheet = ss.getSheetByName('users');
@@ -314,6 +322,7 @@ function handleBootstrap_(ss, user) {
       schemes: readTable_(ss, 'schemes').map((s) => Object.assign({}, s, { fields: JSON.parse(s.fields_json || '[]') })),
       blocks: readTable_(ss, 'blocks'),
       gram_panchayats: readTable_(ss, 'gram_panchayats'),
+      monitoring_parameters: readTable_(ss, 'monitoring_parameters'),
       settings: { portal_name: 'Zila Panchayat Dantewada – Scheme-wise Data Collection & Work Progress Monitoring Portal' },
     },
   };

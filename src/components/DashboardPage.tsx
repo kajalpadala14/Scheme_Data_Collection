@@ -25,9 +25,7 @@ import {
   X,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
-import { MONITORING_EVALUATION_PARAMETERS } from '../data/dantewadaMasterData';
 import { rpc } from '../services/api';
-import type { ExtendedGramPanchayat } from '../data/dantewadaMasterData';
 import type { DistrictDashboardStats, WorkItem } from '../types/portal';
 import type { NavRoute } from './PortalLayout';
 
@@ -43,7 +41,7 @@ interface DashboardPageProps {
 }
 
 export function DashboardPage({ schemeId, onNavigate }: DashboardPageProps) {
-  const { schemes, blocks, gramPanchayats, lang } = useAuth();
+  const { schemes, blocks, gramPanchayats, monitoringParameters, lang } = useAuth();
   const [stats, setStats] = useState<DistrictDashboardStats | null>(null);
   const [schemeWorks, setSchemeWorks] = useState<WorkItem[]>([]);
   const [allWorks, setAllWorks] = useState<WorkItem[]>([]);
@@ -177,7 +175,7 @@ export function DashboardPage({ schemeId, onNavigate }: DashboardPageProps) {
   const activeScheme = schemeId ? schemes.find((s) => s.id === schemeId) : null;
 
   const gpLookup = useMemo(
-    () => new Map(gramPanchayats.map((g) => [g.id, g as ExtendedGramPanchayat])),
+    () => new Map(gramPanchayats.map((g) => [g.id, g])),
     [gramPanchayats]
   );
   const schemeLookup = useMemo(() => new Map(schemes.map((s) => [s.id, s])), [schemes]);
@@ -422,9 +420,9 @@ export function DashboardPage({ schemeId, onNavigate }: DashboardPageProps) {
                             ? ` • स्वीकृति दि.: ${String(w.responses?.admin_sanction_date || w.responses?.admin_sanction_no_date)}`
                             : ''}
                         </p>
-                        {MONITORING_EVALUATION_PARAMETERS.some((p) => String(w.responses?.[p.key] ?? '').trim()) && (
+                        {monitoringParameters.some((p) => String(w.responses?.[p.key] ?? '').trim()) && (
                           <div className="flex flex-wrap gap-1.5 pt-0.5">
-                            {MONITORING_EVALUATION_PARAMETERS.map((p) => {
+                            {monitoringParameters.map((p) => {
                               const val = String(w.responses?.[p.key] ?? '').trim();
                               if (!val) return null;
                               return (

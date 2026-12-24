@@ -1,14 +1,13 @@
 import { useEffect, useMemo, useState } from 'react';
 import { FileSpreadsheet, FileText } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
-import { MONITORING_EVALUATION_PARAMETERS } from '../data/dantewadaMasterData';
 import { rpc } from '../services/api';
 import { exportWorksToExcel, exportWorksToPdf } from '../utils/exportUtils';
 import { normalizeScheme07Work } from '../utils/scheme07Utils';
 import type { WorkItem } from '../types/portal';
 
 export function GpMonitoringPage() {
-  const { user, schemes, blocks, gramPanchayats } = useAuth();
+  const { user, schemes, blocks, gramPanchayats, monitoringParameters } = useAuth();
   const lockedBlock = user?.role_id !== 'district_admin' ? user?.block_id || '' : '';
   const lockedGp = user?.role_id === 'gp_user' ? user?.gram_panchayat_id || '' : '';
 
@@ -188,7 +187,7 @@ export function GpMonitoringPage() {
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-2 border-t border-slate-100 text-xs">
-                {MONITORING_EVALUATION_PARAMETERS.map((param) => {
+                {monitoringParameters.map((param) => {
                   const val = String(w.responses?.[param.key] ?? '').trim();
                   return (
                     <div key={param.key} className="bg-slate-50 rounded-lg px-2.5 py-2 border border-slate-200/80">
