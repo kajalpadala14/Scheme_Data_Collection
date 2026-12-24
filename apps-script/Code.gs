@@ -237,6 +237,53 @@ function readTable_(ss, name) {
   });
 }
 
+function normalizeBlockId_(raw) {
+  const s = String(raw || '').trim();
+  if (!s) return '';
+  if (s.indexOf('BLK-') === 0) return s;
+  const lower = s.toLowerCase();
+  if (lower.indexOf('dantewada') !== -1 || s.indexOf('दंतेवाड़ा') !== -1 || lower === 'dtw') return 'BLK-DTW';
+  if (lower.indexOf('geedam') !== -1 || s.indexOf('गीदम') !== -1 || lower === 'gdm') return 'BLK-GDM';
+  if (lower.indexOf('katekalyan') !== -1 || s.indexOf('कटेकल्याण') !== -1 || lower === 'ktk') return 'BLK-KTK';
+  if (lower.indexOf('kuakonda') !== -1 || s.indexOf('कुआकोंडा') !== -1 || lower === 'kkd') return 'BLK-KKD';
+  return s;
+}
+
+function readGramPanchayats_(ss) {
+  const primary = readTable_(ss, 'gram_panchayats');
+  if (primary.length > 0) return primary;
+  const gpListSheet = ss.getSheetByName('GP List') || ss.getSheetByName('gp_list');
+  if (!gpListSheet || gpListSheet.getLastRow() < 2) return [];
+  const rawRows = readTable_(ss, gpListSheet.getName());
+  return rawRows
+    .map((r, idx) => {
+      const keys = Object.keys(r);
+      const pick = (candidates) => {
+        for (let i = 0; i < candidates.length; i++) {
+          const target = candidates[i].toLowerCase();
+          const k = keys.find((key) => String(key).trim().toLowerCase() === target);
+          if (k && String(r[k] || '').trim()) return String(r[k]).trim();
+        }
+        return '';
+      };
+      const nameHi = pick(['name_hi', 'gp_name_hi', 'ग्राम पंचायत', 'ग्राम पंचायत का नाम', 'gp name', 'gram panchayat', 'name']);
+      const nameEn = pick(['name_en', 'gp_name_en', 'gram_panchayat_en', 'gp name', 'gram panchayat', 'name']) || nameHi;
+      if (!nameHi && !nameEn) return null;
+      const blockRaw = pick(['block_id', 'block', 'block_name', 'विकासखंड', 'ब्लॉक']);
+      const lgd = pick(['lgd_code', 'lgd', 'code']);
+      const id = pick(['id', 'gp_id']) || ('GP-LIST-' + (idx + 1));
+      return {
+        id,
+        block_id: normalizeBlockId_(blockRaw),
+        name_en: nameEn,
+        name_hi: nameHi || nameEn,
+        lgd_code: lgd,
+        is_active: true,
+      };
+    })
+    .filter(Boolean);
+}
+
 function appendObj_(ss, name, obj) {
   const sheet = ss.getSheetByName(name);
   const headers = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0];
@@ -326,7 +373,7 @@ function handleBootstrap_(ss, user) {
       roles: readTable_(ss, 'roles'),
       schemes: readTable_(ss, 'schemes').map((s) => Object.assign({}, s, { fields: JSON.parse(s.fields_json || '[]') })),
       blocks: readTable_(ss, 'blocks'),
-      gram_panchayats: readTable_(ss, 'gram_panchayats'),
+      gram_panchayats: readGramPanchayats_(ss),
       monitoring_parameters: readTable_(ss, 'monitoring_parameters'),
       settings: { portal_name: 'Zila Panchayat Dantewada – Scheme-wise Data Collection & Work Progress Monitoring Portal' },
     },
@@ -363,7 +410,7 @@ function handleDashboardStats_(ss, user, schemeFilter) {
 
   const schemes = readTable_(ss, 'schemes');
   const blocks = readTable_(ss, 'blocks');
-  const gps = readTable_(ss, 'gram_panchayats');
+  const gps = readGramPanchayats_(ss);
   const progressLogs = readTable_(ss, 'progress_logs');
   const attachments = readTable_(ss, 'attachments');
 
