@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Eye, FileSpreadsheet, FileText, Pencil, RotateCcw, Save, Search, SlidersHorizontal, Trash2, TrendingUp, Upload, X } from 'lucide-react';
+import { CheckCircle2, Eye, FileSpreadsheet, FileText, Pencil, RotateCcw, Save, Search, SlidersHorizontal, Trash2, TrendingUp, Upload, X } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { rpc } from '../services/api';
 import type { Attachment, WorkItem, WorkStatus } from '../types/portal';
@@ -37,6 +37,13 @@ export function WorkProgressPage({
   const [works, setWorks] = useState<NormalizedWorkItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+
+  useEffect(() => {
+    if (!notice) return;
+    const timer = window.setTimeout(() => setNotice(''), 4000);
+    return () => window.clearTimeout(timer);
+  }, [notice]);
 
   const [selectedWork, setSelectedWork] = useState<WorkItem | null>(null);
   const [newStatus, setNewStatus] = useState<WorkStatus>('Ongoing');
@@ -115,17 +122,9 @@ export function WorkProgressPage({
         progress_percent: selectedWork.progress_percent,
         responses: editResponses,
       });
-      setSelectedWork((prev) =>
-        prev
-          ? {
-              ...prev,
-              work_title: trimmedTitle,
-              responses: { ...editResponses },
-              updated_at: new Date().toISOString(),
-            }
-          : null
-      );
       setEditingDetails(false);
+      setSelectedWork(null);
+      setNotice('Work details submitted and updated successfully.');
       await fetchWorks();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to save work details');
@@ -138,15 +137,17 @@ export function WorkProgressPage({
     e.preventDefault();
     if (!selectedWork) return;
     setUpdating(true);
+    setError('');
     try {
-      const updated = await rpc<WorkItem>('updateWorkProgress', {
+      await rpc<WorkItem>('updateWorkProgress', {
         work_id: selectedWork.id,
         status: newStatus,
         progress_percent: newStatus === 'Completed' ? 100 : newPct,
         remarks: newRemarks,
       });
-      setSelectedWork(updated);
       setNewRemarks('');
+      setSelectedWork(null);
+      setNotice('Progress update submitted successfully.');
       await fetchWorks();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Progress update failed');
@@ -172,6 +173,7 @@ export function WorkProgressPage({
         setSelectedWork((prev) =>
           prev ? { ...prev, attachments: [...prev.attachments, att] } : null
         );
+        setNotice('Photograph uploaded successfully.');
         await fetchWorks();
       } catch (err) {
         setError(err instanceof Error ? err.message : 'Upload failed');
@@ -217,6 +219,31 @@ export function WorkProgressPage({
 
   return (
     <div className="space-y-5">
+      {!selectedWork && (notice || error) && (
+        <div
+          role="status"
+          aria-live="polite"
+          className={`fixed top-4 right-4 z-[9999] max-w-sm px-4 py-3 rounded-xl shadow-lg border flex items-center gap-2.5 text-sm font-medium ${
+            error
+              ? 'bg-rose-50 border-rose-200 text-rose-800'
+              : 'bg-emerald-50 border-emerald-200 text-emerald-800'
+          }`}
+        >
+          {!error && <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />}
+          <span className="flex-1">{error || notice}</span>
+          <button
+            type="button"
+            onClick={() => {
+              setNotice('');
+              setError('');
+            }}
+            className="p-0.5 rounded hover:bg-black/5 cursor-pointer"
+            aria-label="Close notification"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+      )}
       {!embedded && (
         <div>
           <h2 className="text-xl font-bold text-slate-900">Work Progress &amp; Tracking</h2>
@@ -597,6 +624,31 @@ export function WorkProgressPage({
       >
         {selectedWork && (
           <div className="space-y-5">
+            {(notice || error) && (
+              <div
+                role="status"
+                aria-live="polite"
+                className={`sticky top-0 z-20 px-4 py-3 rounded-xl shadow-md border flex items-center gap-2.5 text-sm font-medium ${
+                  error
+                    ? 'bg-rose-50 border-rose-200 text-rose-800'
+                    : 'bg-emerald-50 border-emerald-200 text-emerald-800'
+                }`}
+              >
+                {!error && <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />}
+                <span className="flex-1">{error || notice}</span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setNotice('');
+                    setError('');
+                  }}
+                  className="p-0.5 rounded hover:bg-black/5 cursor-pointer"
+                  aria-label="Close notification"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+            )}
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 p-3.5 rounded-lg bg-slate-50 border border-slate-200 text-xs">
               <div>
                 <span className="text-slate-500 block">Scheme</span>
