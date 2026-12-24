@@ -96,7 +96,7 @@ function migrateUsersToUserId_(ss) {
     userSheet.clearContents();
     userSheet.appendRow(['id', 'name', 'user_id', 'password_hash', 'role_id', 'block_id', 'gram_panchayat_id', 'is_active', 'created_at', 'last_login_at']);
     const now = new Date().toISOString();
-    userSheet.appendRow(['USR-001', 'District Administrator', 'admin', sha256_('Admin@123'), 'district_admin', '', '', true, now, '']);
+    userSheet.appendRow(['USR-001', 'District Administrator', 'admin', sha256_('DNTadmin@2026'), 'district_admin', '', '', true, now, '']);
     userSheet.appendRow(['USR-002', 'Block Officer – Dantewada', 'block_dantewada', sha256_('Dantewada@123'), 'block_user', 'BLK-DTW', '', true, now, '']);
     userSheet.appendRow(['USR-003', 'Block Officer – Geedam', 'block_geedam', sha256_('Geedam@123'), 'block_user', 'BLK-GDM', '', true, now, '']);
     userSheet.appendRow(['USR-004', 'Block Officer – Katekalyan', 'block_katekalyan', sha256_('Katekalyan@123'), 'block_user', 'BLK-KTK', '', true, now, '']);
@@ -172,7 +172,7 @@ function initSchemaAndSeed_(ss) {
   const userSheet = ss.getSheetByName('users');
   if (userSheet.getLastRow() < 2) {
     const now = new Date().toISOString();
-    userSheet.appendRow(['USR-001', 'District Administrator', 'admin', sha256_('Admin@123'), 'Admin@123', 'district_admin', '', '', true, now, '']);
+    userSheet.appendRow(['USR-001', 'District Administrator', 'admin', sha256_('DNTadmin@2026'), 'DNTadmin@2026', 'district_admin', '', '', true, now, '']);
     userSheet.appendRow(['USR-002', 'Block Officer – Dantewada', 'block_dantewada', sha256_('Dantewada@123'), 'Dantewada@123', 'block_user', 'BLK-DTW', '', true, now, '']);
     userSheet.appendRow(['USR-003', 'Block Officer – Geedam', 'block_geedam', sha256_('Geedam@123'), 'Geedam@123', 'block_user', 'BLK-GDM', '', true, now, '']);
     userSheet.appendRow(['USR-004', 'Block Officer – Katekalyan', 'block_katekalyan', sha256_('Katekalyan@123'), 'Katekalyan@123', 'block_user', 'BLK-KTK', '', true, now, '']);
@@ -647,7 +647,7 @@ function ensureVisiblePasswordCol_(ss) {
 function handleListUsers_(ss, user) {
   if (user.role_id !== 'district_admin') return { ok: false, error: 'Unauthorized' };
   ensureVisiblePasswordCol_(ss);
-  const defaultPasswords = ['Admin@123', 'Dantewada@123', 'Geedam@123', 'Katekalyan@123', 'Kuakonda@123'];
+  const defaultPasswords = ['DNTadmin@2026', 'Dantewada@123', 'Geedam@123', 'Katekalyan@123', 'Kuakonda@123'];
   const hashToPass = {};
   defaultPasswords.forEach((p) => { hashToPass[sha256_(p)] = p; });
   return {
