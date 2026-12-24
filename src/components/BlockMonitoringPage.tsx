@@ -3,7 +3,23 @@ import { FileSpreadsheet, FileText, Landmark, Search } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { rpc } from '../services/api';
 import { exportBlockMonitoringToExcel, exportBlockMonitoringToPdf } from '../utils/exportUtils';
-import type { WorkItem } from '../types/portal';
+import { normalizeScheme07Work } from '../utils/scheme07Utils';
+import type { GramPanchayat, WorkItem } from '../types/portal';
+
+function workMatchesGp(w: WorkItem, gp: GramPanchayat): boolean {
+  if (w.gram_panchayat_id === gp.id) return true;
+  const candidates = [
+    w.gram_panchayat_id,
+    String(w.responses?.gp_name || ''),
+    String(w.responses?.gram_panchayat_name || ''),
+  ]
+    .map((s) => s.trim().toLowerCase())
+    .filter(Boolean);
+  if (candidates.length === 0) return false;
+  const gpHi = gp.name_hi.trim().toLowerCase();
+  const gpEn = gp.name_en.trim().toLowerCase();
+  return candidates.some((c) => c === gpHi || c === gpEn);
+}
 
 export function BlockMonitoringPage() {
   const { user, schemes, blocks, gramPanchayats } = useAuth();
@@ -19,11 +35,22 @@ export function BlockMonitoringPage() {
   const [exportingPdf, setExportingPdf] = useState(false);
 
   useEffect(() => {
+    if (visibleBlocks.length > 0 && !visibleBlocks.some((b) => b.id === selectedBlockId)) {
+      setSelectedBlockId(visibleBlocks[0].id);
+    }
+  }, [visibleBlocks, selectedBlockId]);
+
+  useEffect(() => {
+    if (!selectedBlockId) {
+      setWorks([]);
+      setLoading(false);
+      return;
+    }
     setLoading(true);
-    rpc<WorkItem[]>('listWorks', { block_id: selectedBlockId || undefined })
-      .then(setWorks)
+    rpc<WorkItem[]>('listWorks', { block_id: selectedBlockId })
+      .then((list) => setWorks(list.map((w) => normalizeScheme07Work(w, gramPanchayats))))
       .finally(() => setLoading(false));
-  }, [selectedBlockId]);
+  }, [selectedBlockId, gramPanchayats]);
 
   const blockGPs = useMemo(() => {
     const q = gpSearch.trim().toLowerCase();
@@ -172,8 +199,15 @@ export function BlockMonitoringPage() {
                 </tr>
               </thead>
               <tbody>
-                {blockGPs.map((gp) => {
-                  const gw = works.filter((w) => w.gram_panchayat_id === gp.id);
+                {blockGPs.length === 0 ? (
+                  <tr>
+                    <td colSpan={5} className="text-center text-sm text-slate-500 py-6">
+                      No Gram Panchayats found for {selectedBlock?.name_en || 'this block'}.
+                    </td>
+                  </tr>
+                ) : (
+                  blockGPs.map((gp) => {
+                    const gw = works.filter((w) => workMatchesGp(w, gp));
                   const gpLabel = gp.name_en === gp.name_hi ? gp.name_hi : `${gp.name_en} (${gp.name_hi})`;
                   const gpPhotos = gw.flatMap((w) =>
                     (w.attachments || [])
@@ -216,7 +250,8 @@ export function BlockMonitoringPage() {
                       </td>
                     </tr>
                   );
-                })}
+                })
+                )}
               </tbody>
             </table>
           </div>

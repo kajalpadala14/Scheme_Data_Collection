@@ -242,21 +242,59 @@ function normalizeBlockId_(raw) {
   if (!s) return '';
   if (s.indexOf('BLK-') === 0) return s;
   const lower = s.toLowerCase();
-  if (lower.indexOf('dantewada') !== -1 || s.indexOf('दंतेवाड़ा') !== -1 || lower === 'dtw') return 'BLK-DTW';
-  if (lower.indexOf('geedam') !== -1 || s.indexOf('गीदम') !== -1 || lower === 'gdm') return 'BLK-GDM';
-  if (lower.indexOf('katekalyan') !== -1 || s.indexOf('कटेकल्याण') !== -1 || lower === 'ktk') return 'BLK-KTK';
-  if (lower.indexOf('kuakonda') !== -1 || s.indexOf('कुआकोंडा') !== -1 || lower === 'kkd') return 'BLK-KKD';
+  if (
+    lower.indexOf('dantewada') !== -1 ||
+    s.indexOf('दंतेवाड़ा') !== -1 ||
+    s.indexOf('दन्तेवाड़ा') !== -1 ||
+    s.indexOf('दंतेवाडा') !== -1 ||
+    s.indexOf('दन्तेवाडा') !== -1 ||
+    lower === 'dtw'
+  ) return 'BLK-DTW';
+  if (
+    lower.indexOf('geedam') !== -1 ||
+    s.indexOf('गीदम') !== -1 ||
+    lower === 'gdm'
+  ) return 'BLK-GDM';
+  if (
+    lower.indexOf('katekalyan') !== -1 ||
+    s.indexOf('कटेकल्याण') !== -1 ||
+    lower === 'ktk'
+  ) return 'BLK-KTK';
+  if (
+    lower.indexOf('kuakonda') !== -1 ||
+    s.indexOf('कुआकोंडा') !== -1 ||
+    s.indexOf('कुआकोण्डा') !== -1 ||
+    s.indexOf('कुआकोंड़ा') !== -1 ||
+    lower === 'kkd'
+  ) return 'BLK-KKD';
   return s;
+}
+
+function findGpListSheet_(ss) {
+  const exact =
+    ss.getSheetByName('GP List') ||
+    ss.getSheetByName('gp_list') ||
+    ss.getSheetByName('GP_List');
+  if (exact) return exact;
+  const sheets = ss.getSheets();
+  for (let i = 0; i < sheets.length; i++) {
+    const n = String(sheets[i].getName() || '').trim().toLowerCase();
+    if (n === 'gp list' || n === 'gp_list' || n === 'gram panchayat list' || n === 'janpad') {
+      return sheets[i];
+    }
+  }
+  return null;
 }
 
 function readGramPanchayats_(ss) {
   const primary = readTable_(ss, 'gram_panchayats');
   if (primary.length > 0) return primary;
-  const gpListSheet = ss.getSheetByName('GP List') || ss.getSheetByName('gp_list');
+  const gpListSheet = findGpListSheet_(ss);
   if (!gpListSheet || gpListSheet.getLastRow() < 2) return [];
   const rawRows = readTable_(ss, gpListSheet.getName());
+  const blockCounters = {};
   return rawRows
-    .map((r, idx) => {
+    .map((r) => {
       const keys = Object.keys(r);
       const pick = (candidates) => {
         for (let i = 0; i < candidates.length; i++) {
@@ -266,15 +304,39 @@ function readGramPanchayats_(ss) {
         }
         return '';
       };
-      const nameHi = pick(['name_hi', 'gp_name_hi', 'ग्राम पंचायत', 'ग्राम पंचायत का नाम', 'gp name', 'gram panchayat', 'name']);
-      const nameEn = pick(['name_en', 'gp_name_en', 'gram_panchayat_en', 'gp name', 'gram panchayat', 'name']) || nameHi;
+      const nameHi = pick([
+        'name_hi',
+        'gp_name_hi',
+        'ग्राम पंचायत',
+        'ग्राम पंचायत का नाम',
+        'ग्राम का नाम',
+        'gp name',
+        'gram panchayat',
+        'name',
+      ]);
+      const nameEn =
+        pick(['name_en', 'gp_name_en', 'gram_panchayat_en', 'gp name', 'gram panchayat', 'name']) ||
+        nameHi;
       if (!nameHi && !nameEn) return null;
-      const blockRaw = pick(['block_id', 'block', 'block_name', 'विकासखंड', 'ब्लॉक']);
+      const blockRaw = pick([
+        'block_id',
+        'block',
+        'block_name',
+        'विकासखंड',
+        'ब्लॉक',
+        'जनपद का नाम',
+        'जनपद पंचायत',
+        'जनपद',
+      ]);
+      const blockId = normalizeBlockId_(blockRaw);
       const lgd = pick(['lgd_code', 'lgd', 'code']);
-      const id = pick(['id', 'gp_id']) || ('GP-LIST-' + (idx + 1));
+      const prefix = blockId ? blockId.replace('BLK-', '') : 'LIST';
+      blockCounters[prefix] = (blockCounters[prefix] || 0) + 1;
+      const seq = ('0' + blockCounters[prefix]).slice(-2);
+      const id = pick(['id', 'gp_id']) || ('GP-' + prefix + '-' + seq);
       return {
         id,
-        block_id: normalizeBlockId_(blockRaw),
+        block_id: blockId,
         name_en: nameEn,
         name_hi: nameHi || nameEn,
         lgd_code: lgd,

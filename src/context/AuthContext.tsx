@@ -1,6 +1,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import { getToken, rpc, SESSION_EXPIRED_EVENT, setToken } from '../services/api';
 import { TRANSLATIONS, type Language } from '../i18n/translations';
+import { DANTEWADA_GRAM_PANCHAYATS } from '../data/dantewadaMasterData';
 import type {
   Block,
   GramPanchayat,
@@ -43,6 +44,35 @@ interface AuthContextValue {
 
 const AuthContext = createContext<AuthContextValue | null>(null);
 const BOOTSTRAP_CACHE_KEY = 'zp_dantewada_bootstrap_cache';
+
+function normalizeBlockId(raw: string): string {
+  const s = String(raw || '').trim();
+  if (!s) return '';
+  if (s.startsWith('BLK-')) return s;
+  const lower = s.toLowerCase();
+  if (
+    lower.includes('dantewada') ||
+    s.includes('दंतेवाड़ा') ||
+    s.includes('दन्तेवाड़ा') ||
+    s.includes('दंतेवाडा') ||
+    s.includes('दन्तेवाडा') ||
+    lower === 'dtw'
+  ) {
+    return 'BLK-DTW';
+  }
+  if (lower.includes('geedam') || s.includes('गीदम') || lower === 'gdm') return 'BLK-GDM';
+  if (lower.includes('katekalyan') || s.includes('कटेकल्याण') || lower === 'ktk') return 'BLK-KTK';
+  if (
+    lower.includes('kuakonda') ||
+    s.includes('कुआकोंडा') ||
+    s.includes('कुआकोण्डा') ||
+    s.includes('कुआकोंड़ा') ||
+    lower === 'kkd'
+  ) {
+    return 'BLK-KKD';
+  }
+  return s;
+}
 
 function readCachedBootstrap(): BootstrapData | null {
   try {
@@ -91,14 +121,21 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const applyBootstrap = useCallback((data: BootstrapData) => {
+    const rawGps =
+      data.gram_panchayats && data.gram_panchayats.length > 0
+        ? data.gram_panchayats.map((g) => ({ ...g, block_id: normalizeBlockId(g.block_id) }))
+        : DANTEWADA_GRAM_PANCHAYATS;
+    const presentBlockIds = new Set(rawGps.map((g) => g.block_id));
+    const missingMasterGps = DANTEWADA_GRAM_PANCHAYATS.filter((g) => !presentBlockIds.has(g.block_id));
+    const resolvedGps = missingMasterGps.length > 0 ? [...rawGps, ...missingMasterGps] : rawGps;
     setUser(data.user);
     setRoles(data.roles || []);
     setSchemes(data.schemes || []);
     setBlocks(data.blocks || []);
-    setGramPanchayats(data.gram_panchayats || []);
+    setGramPanchayats(resolvedGps);
     setMonitoringParameters(data.monitoring_parameters || []);
     setSettings(data.settings || {});
-    writeCachedBootstrap(data);
+    writeCachedBootstrap({ ...data, gram_panchayats: resolvedGps });
   }, []);
 
   const refreshBootstrap = useCallback(async () => {
