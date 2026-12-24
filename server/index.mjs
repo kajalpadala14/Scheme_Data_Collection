@@ -517,6 +517,54 @@ app.post('/api/rpc', (req, res) => {
       return res.json({ ok: true });
     }
 
+    if (action === 'deleteAttachment') {
+      const attIdx = db.attachments.findIndex((a) => a.id === payload.id);
+      if (attIdx === -1) return res.status(404).json({ ok: false, error: 'Attachment not found' });
+      const att = db.attachments[attIdx];
+      const work = db.works.find((w) => w.id === att.work_id);
+      if (work) {
+        if (user.role_id === 'block_user' && user.block_id && user.block_id !== work.block_id) {
+          return res.status(403).json({ ok: false, error: 'Unauthorized for this Block' });
+        }
+        if (user.role_id === 'gp_user' && user.gram_panchayat_id && user.gram_panchayat_id !== work.gram_panchayat_id) {
+          return res.status(403).json({ ok: false, error: 'Unauthorized for this Gram Panchayat' });
+        }
+      }
+      db.attachments.splice(attIdx, 1);
+      if (att.url && att.url.startsWith('/uploads/')) {
+        const filePath = path.join(__dirname, att.url.replace(/^\/+/, ''));
+        if (fs.existsSync(filePath)) {
+          try {
+            fs.unlinkSync(filePath);
+          } catch {
+            // ignore file removal error
+          }
+        }
+      }
+      logActivity(db, user, 'DELETE_ATTACHMENT', 'attachment', att.id, `Deleted ${att.file_name} from ${att.work_id}`);
+      saveDb(db);
+      return res.json({ ok: true });
+    }
+
+    if (action === 'deleteProgressLog') {
+      const logIdx = db.progress_logs.findIndex((p) => p.id === payload.id);
+      if (logIdx === -1) return res.status(404).json({ ok: false, error: 'Progress log not found' });
+      const prg = db.progress_logs[logIdx];
+      const work = db.works.find((w) => w.id === prg.work_id);
+      if (work) {
+        if (user.role_id === 'block_user' && user.block_id && user.block_id !== work.block_id) {
+          return res.status(403).json({ ok: false, error: 'Unauthorized for this Block' });
+        }
+        if (user.role_id === 'gp_user' && user.gram_panchayat_id && user.gram_panchayat_id !== work.gram_panchayat_id) {
+          return res.status(403).json({ ok: false, error: 'Unauthorized for this Gram Panchayat' });
+        }
+      }
+      db.progress_logs.splice(logIdx, 1);
+      logActivity(db, user, 'DELETE_PROGRESS_LOG', 'progress_log', prg.id, `Deleted progress entry from ${prg.work_id}`);
+      saveDb(db);
+      return res.json({ ok: true });
+    }
+
     if (action === 'saveScheme') {
       if (user.role_id !== 'district_admin') {
         return res.status(403).json({ ok: false, error: 'Only District Administrator can configure schemes' });

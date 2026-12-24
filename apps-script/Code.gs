@@ -39,6 +39,8 @@ function doPost(e) {
       case 'saveWork': return jsonOut_(handleSaveWork_(ss, user, payload));
       case 'updateWorkProgress': return jsonOut_(handleUpdateProgress_(ss, user, payload));
       case 'uploadAttachment': return jsonOut_(handleUploadAttachment_(ss, user, payload));
+      case 'deleteAttachment': return jsonOut_(handleDeleteAttachment_(ss, user, payload));
+      case 'deleteProgressLog': return jsonOut_(handleDeleteProgressLog_(ss, user, payload));
       case 'deleteWork': return jsonOut_(handleDeleteWork_(ss, user, payload));
       case 'saveScheme': return jsonOut_(handleSaveScheme_(ss, user, payload));
       case 'listUsers': return jsonOut_(handleListUsers_(ss, user));
@@ -501,6 +503,65 @@ function handleUploadAttachment_(ss, user, payload) {
 function handleDeleteWork_(ss, user, payload) {
   if (user.role_id !== 'district_admin') return { ok: false, error: 'Unauthorized' };
   updateObjById_(ss, 'works', 'id', payload.id, { is_deleted: true, updated_at: new Date().toISOString() });
+  syncDataCollectionTab_(ss);
+  return { ok: true };
+}
+
+function deleteRowById_(ss, name, idCol, idVal) {
+  const sheet = ss.getSheetByName(name);
+  if (!sheet || sheet.getLastRow() < 2) return false;
+  const headers = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0];
+  const idx = headers.indexOf(idCol);
+  if (idx === -1) return false;
+  const values = sheet.getDataRange().getValues();
+  for (let r = values.length - 1; r >= 1; r--) {
+    if (values[r][idx] === idVal) {
+      sheet.deleteRow(r + 1);
+      return true;
+    }
+  }
+  return false;
+}
+
+function handleDeleteAttachment_(ss, user, payload) {
+  const atts = readTable_(ss, 'attachments');
+  const att = atts.find((a) => a.id === payload.id);
+  if (!att) return { ok: false, error: 'Attachment not found' };
+  const works = readTable_(ss, 'works');
+  const work = works.find((w) => w.id === att.work_id);
+  if (work) {
+    if (user.role_id === 'block_user' && user.block_id && user.block_id !== work.block_id) {
+      return { ok: false, error: 'Unauthorized for this Block' };
+    }
+    if (user.role_id === 'gp_user' && user.gram_panchayat_id && user.gram_panchayat_id !== work.gram_panchayat_id) {
+      return { ok: false, error: 'Unauthorized for this Gram Panchayat' };
+    }
+  }
+  deleteRowById_(ss, 'attachments', 'id', payload.id);
+  if (att.drive_file_id) {
+    try { DriveApp.getFileById(att.drive_file_id).setTrashed(true); } catch (_) {}
+  }
+  logActivity_(ss, user, 'DELETE_ATTACHMENT', 'attachment', att.id, 'Deleted ' + att.file_name);
+  syncDataCollectionTab_(ss);
+  return { ok: true };
+}
+
+function handleDeleteProgressLog_(ss, user, payload) {
+  const prgs = readTable_(ss, 'progress_logs');
+  const prg = prgs.find((p) => p.id === payload.id);
+  if (!prg) return { ok: false, error: 'Progress log not found' };
+  const works = readTable_(ss, 'works');
+  const work = works.find((w) => w.id === prg.work_id);
+  if (work) {
+    if (user.role_id === 'block_user' && user.block_id && user.block_id !== work.block_id) {
+      return { ok: false, error: 'Unauthorized for this Block' };
+    }
+    if (user.role_id === 'gp_user' && user.gram_panchayat_id && user.gram_panchayat_id !== work.gram_panchayat_id) {
+      return { ok: false, error: 'Unauthorized for this Gram Panchayat' };
+    }
+  }
+  deleteRowById_(ss, 'progress_logs', 'id', payload.id);
+  logActivity_(ss, user, 'DELETE_PROGRESS_LOG', 'progress_log', prg.id, 'Deleted progress log from ' + prg.work_id);
   syncDataCollectionTab_(ss);
   return { ok: true };
 }

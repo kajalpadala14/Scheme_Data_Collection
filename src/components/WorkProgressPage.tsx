@@ -187,6 +187,34 @@ export function WorkProgressPage({
     await fetchWorks();
   };
 
+  const handleDeleteAttachment = async (attId: string, fileName: string) => {
+    if (!selectedWork) return;
+    if (!window.confirm(`Delete photograph "${fileName}"?`)) return;
+    try {
+      await rpc('deleteAttachment', { id: attId });
+      setSelectedWork((prev) =>
+        prev ? { ...prev, attachments: prev.attachments.filter((a) => a.id !== attId) } : null
+      );
+      await fetchWorks();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to delete photograph');
+    }
+  };
+
+  const handleDeleteProgressLog = async (logId: string) => {
+    if (!selectedWork) return;
+    if (!window.confirm('Delete this progress history entry?')) return;
+    try {
+      await rpc('deleteProgressLog', { id: logId });
+      setSelectedWork((prev) =>
+        prev ? { ...prev, progress_logs: prev.progress_logs.filter((l) => l.id !== logId) } : null
+      );
+      await fetchWorks();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to delete progress entry');
+    }
+  };
+
   return (
     <div className="space-y-5">
       {!embedded && (
@@ -957,21 +985,34 @@ export function WorkProgressPage({
               ) : (
                 <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
                   {selectedWork.attachments.map((att) => (
-                    <a
+                    <div
                       key={att.id}
-                      href={att.url}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="border border-slate-200 rounded-lg p-2 block hover:border-blue-400"
+                      className="relative border border-slate-200 rounded-lg p-2 hover:border-blue-400 group"
                     >
-                      <img src={att.url} alt={att.file_name} className="w-full h-24 object-cover rounded" />
-                      <div className="text-[11px] font-medium text-blue-700 truncate mt-1">
-                        {att.file_name}
-                      </div>
-                      <div className="text-[10px] text-slate-400">
-                        {att.uploaded_at.slice(0, 10)} • {att.uploaded_by}
-                      </div>
-                    </a>
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteAttachment(att.id, att.file_name)}
+                        title="Delete photograph"
+                        aria-label={`Delete photograph ${att.file_name}`}
+                        className="absolute top-1.5 right-1.5 p-1 rounded-md bg-white/90 text-rose-600 border border-rose-200 hover:bg-rose-50 shadow-xs cursor-pointer"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                      <a
+                        href={att.url}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="block"
+                      >
+                        <img src={att.url} alt={att.file_name} className="w-full h-24 object-cover rounded" />
+                        <div className="text-[11px] font-medium text-blue-700 truncate mt-1">
+                          {att.file_name}
+                        </div>
+                        <div className="text-[10px] text-slate-400">
+                          {att.uploaded_at.slice(0, 10)} • {att.uploaded_by}
+                        </div>
+                      </a>
+                    </div>
                   ))}
                 </div>
               )}
@@ -984,7 +1025,7 @@ export function WorkProgressPage({
                 {(selectedWork.progress_logs || []).map((log) => (
                   <li
                     key={log.id}
-                    className="p-2.5 rounded-lg bg-slate-50 border border-slate-200 flex justify-between gap-2"
+                    className="p-2.5 rounded-lg bg-slate-50 border border-slate-200 flex justify-between items-start gap-2"
                   >
                     <div>
                       <strong>
@@ -993,7 +1034,18 @@ export function WorkProgressPage({
                       — {log.remarks}
                       <span className="text-slate-400 ml-2">by {log.updated_by}</span>
                     </div>
-                    <span className="text-slate-400 shrink-0">{log.created_at.slice(0, 10)}</span>
+                    <div className="flex items-center gap-2 shrink-0">
+                      <span className="text-slate-400">{log.created_at.slice(0, 10)}</span>
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteProgressLog(log.id)}
+                        title="Delete progress entry"
+                        aria-label="Delete progress entry"
+                        className="p-1 rounded text-rose-600 hover:bg-rose-50 cursor-pointer"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
                   </li>
                 ))}
               </ul>
